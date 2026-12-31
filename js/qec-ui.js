@@ -8,11 +8,14 @@
   let L = null, mode = 'free', own = null; // L: {lat, code, n, x, z (errores), ux, uz (corrección a mano)}; own: último código propio válido
   const zeros = n => Array(n).fill(0), P4 = (x, z) => 'IXZY'[x + 2 * z], name = e => e === 'I' ? tr`no error` : tr`${e} error`, pl = (n, a, b) => num(n, 0) + ' ' + (n === 1 || (n === 0 && tr.lang() === 'fr') ? a : b);
   const bits = a => a.reduce((s, v, i) => s | v << i, 0);
+  function latL(k, d) {
+    const M = QEC.buildModel(k, d, 'depol'); M.graphs.forEach(g => QEC.weigh(g, .05)); const eq = M.graphs.map(() => []); M.locs.forEach((l, q) => { l[1].forEach((e, gi) => { if (e >= 0 && eq[gi][e] == null) eq[gi][e] = q; }); });
+    const ix = { X: [], Z: [] }; M.code.checks.forEach((c, i) => ix[c.t].push(i)); return { lat: true, kind: k, key: k, code: M.code, M, eq, ix, n: M.code.n, d };
+  }
   function pick() {
     const k = $('lcode').value, lat = k === 'surface' || k === 'repetition'; stopT(); $('ldw').hidden = !lat; $('custom').hidden = k !== 'custom'; $('custerr').textContent = '';
     if (lat) {
-      const d = +$('ld').value, M = QEC.buildModel(k, d, 'depol'); M.graphs.forEach(g => QEC.weigh(g, .05)); const eq = M.graphs.map(() => []); M.locs.forEach((l, q) => { l[1].forEach((e, gi) => { if (e >= 0 && eq[gi][e] == null) eq[gi][e] = q; }); });
-      const ix = { X: [], Z: [] }; M.code.checks.forEach((c, i) => ix[c.t].push(i)); L = { lat: true, kind: k, key: k, code: M.code, M, eq, ix, n: M.code.n, d };
+      L = latL(k, +$('ld').value);
       info();
     } else {
       try {
@@ -46,10 +49,10 @@
   }
   const syndrome = (x, z) => { const s = new Set(); if (L.lat) L.code.checks.forEach((c, i) => { const e = c.t === 'Z' ? x : z; if (c.q.reduce((a, q) => a ^ e[q], 0)) s.add(i); }); else { const v = L.small.syn({ x: bits(x), z: bits(z) }); for (let i = 0; i < L.small.st.length; i++) if (v >> i & 1) s.add(i); } return s; };
   const logical = (x, z) => { if (L.lat) { const o = []; if (L.code.LZ.reduce((a, q) => a ^ x[q], 0)) o.push('X'); if (L.code.LX.reduce((a, q) => a ^ z[q], 0)) o.push('Z'); return o; } return L.small.lead({ x: bits(x), z: bits(z) }) ? ['lógico'] : []; };
-  function autoFix(x, z) { // corrección del decodificador elegido para el error (x, z)
+  function autoFix(x, z, by) { // corrección del decodificador elegido para el error (x, z)
     const lit = syndrome(x, z), cx = zeros(L.n), cz = zeros(L.n);
     if (L.lat) {
-      const v = $('ldec').value, defs = L.M.graphs.map((g, gi) => L.ix[gi ? 'X' : 'Z'].flatMap((c, j) => lit.has(c) ? [j] : [])), es = L.M.graphs.map(() => []);
+      const v = by || $('ldec').value, defs = L.M.graphs.map((g, gi) => L.ix[gi ? 'X' : 'Z'].flatMap((c, j) => lit.has(c) ? [j] : [])), es = L.M.graphs.map(() => []);
       if (v === 'corr' && L.M.graphs.length > 1) { const o = []; QEC.correlated(L.M, defs, .05, o); es[0] = o[0]; es[1] = o[1]; } else L.M.graphs.forEach((g, gi) => (v === 'uf' ? QEC.unionFind : QEC.mwpm)(g, defs[gi], es[gi]));
       es.forEach((a, gi) => a.forEach(e => (gi ? cz : cx)[L.eq[gi][e]] ^= 1));
     } else { const f = L.small.table[L.small.syn({ x: bits(x), z: bits(z) })]; for (let i = 0; i < L.n; i++) { cx[i] = f.x >> i & 1; cz[i] = f.z >> i & 1; } }
@@ -108,16 +111,19 @@
 
   // ---------- modo «En el tiempo»: d rondas con errores X y lecturas falsas ----------
   let H = null, hT = 0;
-  function history() {
-    const d = L.d, zc = L.ix.Z, M = QEC.buildModel(L.kind, d, 'pheno'), g = M.graphs[0], p = $('lp').value / 100, src = []; QEC.weigh(g, Math.min(p, .3));
+  function newH(p) {
+    const d = L.d, zc = L.ix.Z, M = QEC.buildModel(L.kind, d, 'pheno'), g = M.graphs[0], src = []; QEC.weigh(g, Math.min(p, .3));
     M.locs.forEach((l, i) => { const r = Math.floor(i / (L.n + zc.length)), j = i % (L.n + zc.length), e = l[0][0]; if (src[e] == null) src[e] = j < L.n ? { r, q: j } : { r, c: j - L.n }; });
-    H = { d, g, src, err: Array.from({ length: d }, () => zeros(L.n).map(() => +(Math.random() < p))), lie: Array.from({ length: d }, () => zeros(zc.length).map(() => +(Math.random() < p))), t: 0 }; $('tsteps').innerHTML = Array.from({ length: d + 2 }, (_, t) => `<button data-t="${t}"></button>`).join(''); drawT();
+    H = { d, g, src, err: Array.from({ length: d }, () => zeros(L.n).map(() => +(Math.random() < p))), lie: Array.from({ length: d }, () => zeros(zc.length).map(() => +(Math.random() < p))), t: 0 };
   }
-  function solveT() {
+  function history() {
+    newH($('lp').value / 100); $('tsteps').innerHTML = Array.from({ length: L.d + 2 }, (_, t) => `<button data-t="${t}"></button>`).join(''); drawT();
+  }
+  function solveT(by) {
     const d = H.d, zc = L.ix.Z, cum = [zeros(L.n)], m = []; for (let r = 0; r < d; r++) cum.push(xr(cum[r], H.err[r])); const par = (e, c) => L.code.checks[c].q.reduce((a, q) => a ^ e[q], 0);
     for (let r = 0; r <= d; r++) m.push(zc.map((c, j) => par(cum[Math.min(r + 1, d)], c) ^ (r < d ? H.lie[r][j] : 0)));
     const ev = m.map((row, r) => row.map((v, j) => v ^ (r ? m[r - 1][j] : 0))), def = []; ev.forEach((row, r) => row.forEach((v, j) => { if (v) def.push(r * zc.length + j); }));
-    const es = []; ($('ldec').value === 'uf' ? QEC.unionFind : QEC.mwpm)(H.g, def, es); const fix = zeros(L.n); let nd = 0, nl = 0; es.forEach(e => { const s = H.src[e]; if (s.q != null) { fix[s.q] ^= 1; nd++; } else nl++; });
+    const es = []; ((by || $('ldec').value) === 'uf' ? QEC.unionFind : QEC.mwpm)(H.g, def, es); const fix = zeros(L.n); let nd = 0, nl = 0; es.forEach(e => { const s = H.src[e]; if (s.q != null) { fix[s.q] ^= 1; nd++; } else nl++; });
     return { cum, m, ev, fix, nd, nl, bad: L.code.LZ.reduce((a, q) => a ^ cum[d][q] ^ fix[q], 0) };
   }
   function drawT() {
@@ -148,6 +154,20 @@
   $('lrand').onclick = () => { if (mode === 'play') challenge(); else if (mode === 'time') { stopT(); history(); } else { scatter($('lp').value / 100); render(); } };
   $('lopen').onclick = () => { load(QEC.toCircuit(L.lat ? QEC.surfaceAsSmall(L.code) : L.small, { x: bits(L.x), z: bits(L.z) }, MQ.mk).circ); };
 
+  // ---------- casos de la guía ---------- o: {k, d, st, x, z, mode, err, lie, at}
+  const mark = o => { for (const v of ['x', 'z']) { L[v] = zeros(L.n); (o[v] || []).forEach(q => { L[v][q] = 1; }); } }, setT = o => { H.err.concat(H.lie).forEach(a => a.fill(0)); (o.err || []).forEach(([r, q]) => { H.err[r][q] = 1; }); (o.lie || []).forEach(([r, c]) => { H.lie[r][c] = 1; }); };
+  self.qecPic = o => { // el dibujo del caso sin tocar el laboratorio: una imagen, o una por ronda
+    const keep = [L, H, mode], P = (a, b) => a.map((v, i) => P4(v, b[i])); mode = 'free';
+    try {
+      if (o.st || SMALL[o.k]) { const c = QEC.buildCode(o.k || 'custom', o.st || SMALL[o.k][1]); L = { small: c, n: c.n, key: o.k || 'custom' }; } else L = latL(o.k, o.d); mark(o);
+      if (o.mode === 'time') { newH(.03); setT(o); const S = solveT('mwpm'), set = a => new Set(a.flatMap((v, j) => v ? [L.ix.Z[j]] : [])); return S.m.slice(0, L.d).map((m, r) => lattice({ dim: true, lit: set(m), ev: set(S.ev[r]), lie: set(H.lie[r]), e: S.cum[r + 1].map(v => v ? 'X' : 'I'), c: zeros(L.n).map(() => 'I') })); }
+      const D = autoFix(L.x, L.z, 'mwpm'); return [(L.lat ? lattice : matrix)({ lit: D.lit, e: P(L.x, L.z), c: P(D.cx, D.cz) })];
+    } finally { [L, H, mode] = keep; }
+  };
+  self.qecDemo = o => {
+    location.hash = 'qec'; route(); $('lcode').value = o.st ? 'custom' : o.k; if (o.st) $('cust').value = o.st.join('\n'); if (o.d) $('ld').value = o.d; $('ldec').value = 'mwpm'; $('lshow').checked = true; pick(); setMode(o.mode || 'free');
+    if (mode === 'free') { mark(o); render(); } else if (mode === 'time') { setT(o); H.t = o.at || 0; drawT(); } scrollTo(0, 0);
+  };
   // =============== experimentos ===============
   const DEF = { flip: [4, 20, 'Published MWPM threshold: about 10.3%.'], depol: [6, 25, 'Each qubit suffers X, Y or Z with probability p/3. X and Z are decoded separately.'], pheno: [1, 6, 'Measurements fail too: d rounds. Published MWPM threshold: about 2.9%.'], circuit: [.2, 1.5, 'Every gate, reset and measurement can fail, for d rounds. This is Stim’s uniform noise model.'], rcircuit: [1, 15, 'Every gate, reset and measurement can fail, for d rounds. Only protects against bit flips.'], rflip: [5, 60, 'With perfect measurements it is enough that p is below 50%.'], rpheno: [2, 20, 'Measurements fail too: d rounds.'], small: [.1, 30, 'Exact calculation: sums every possible error, no sampling. The optimal decoder knows the noise; the minimum-weight one only looks for the shortest error.'] };
   const pool = makePool(Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)));
@@ -234,6 +254,10 @@
   };
   const shots_ = () => { for (const o of $('eshots').options) o.textContent = num(+o.value, 0); };
   self.qecLoad = st => { $('lcode').value = 'custom'; $('cust').value = st.join('\n'); pick(); };
+  self.expDemo = o => {
+    location.hash = 'qec'; route(); if (E && E.on) stop(); $('ecode').value = o.code; if (o.bias) { $('ebias').value = o.bias; $('esdec').value = 'both'; } else { $('enoise').value = o.noise; $('edec').value = 'mwpm'; $('edist').querySelectorAll('input').forEach(i => { i.checked = +i.value < 8; }); }
+    redo(); if (!o.bias) start(); document.querySelector('.exp').scrollIntoView();
+  };
   self.qecShow = () => { if (!shown) { shown = true; pick(); defaults(); start(); } else chart(); };
   const roChart = new ResizeObserver(() => later()); roChart.observe($('chart'));
   route();

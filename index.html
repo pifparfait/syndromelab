@@ -6,12 +6,12 @@
 <meta name="description" content="Quantum circuit simulator in the browser, inspired by Quirk, with quantum error correction (QEC). Drag gates onto wires and see the state at once: formula at every step, amplitudes, Bloch spheres, noise and measurement. Editable OpenQASM code next to the circuit, histogram, and export to Qiskit, Cirq, Braket, Q#, CUDA-Q, PennyLane and Stim. An interactive map shows the proven best code of up to seven qubits for biased noise. The QEC section has surface, Steane, Shor and custom codes, a decode-it-yourself mode, rounds over time and threshold simulation. English, Spanish, French.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="css/app.css?v=51c84f28">
+<link rel="stylesheet" href="css/app.css?v=7aadc4a0">
 </head>
 <body>
 <header>
   <h1><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="13" height="13" rx="4" fill="var(--one)"/><rect x="15" width="13" height="13" rx="4" fill="var(--zq)"/><rect y="15" width="13" height="13" rx="4" fill="var(--zq)"/><rect x="15" y="15" width="13" height="13" rx="4" fill="var(--ac)"/></svg>SyndromeLab</h1>
-  <nav aria-label="Sections"><a href="#circuito">Circuit</a><a href="#qec">Error correction</a><a href="#codes">Optimal codes</a></nav>
+  <nav aria-label="Sections"><a href="#circuito">Circuit</a><a href="#qec">Error correction</a><a href="#codes">Optimal codes</a><a href="#guide">Guide</a></nav>
   <label id="langw"><span class="vh">Language</span><select id="lang"></select></label>
 </header>
 
@@ -122,19 +122,22 @@ ZXIXZ</textarea><button id="custgo">Use this code</button><p class="err" id="cus
   </section>
 </main>
 
+<main id="v-guide" hidden></main>
+
 <dialog id="dlg" aria-labelledby="dlgt"><h2 id="dlgt"></h2><label class="sel" id="dlgfw">Format<select id="dlgf"></select></label><div class="row" id="dlgtabs"></div><p class="note" id="dlgw" role="status"></p><textarea id="dlgx" rows="12" spellcheck="false" aria-labelledby="dlgt"></textarea><p class="err" id="dlge" role="alert"></p><div class="row"><button id="dlgload" class="pri">Load pasted circuit</button><button id="dlgcopy">Copy</button><button id="dlgclose">Close</button></div></dialog>
 <div id="ghost" hidden></div>
 
-<script src="js/i18n.js?v=51c84f28"></script>
-<script src="js/engine.js?v=51c84f28"></script>
-<script src="js/qec.js?v=51c84f28"></script>
-<script src="js/export.js?v=51c84f28"></script>
-<script src="js/formula.js?v=51c84f28"></script>
-<script src="js/jobs.js?v=51c84f28"></script>
-<script src="js/app.js?v=51c84f28"></script>
-<script src="js/code.js?v=51c84f28"></script>
-<script src="js/qec-ui.js?v=51c84f28"></script>
-<script src="js/optimal.js?v=51c84f28"></script>
-<script src="js/optimal-ui.js?v=51c84f28"></script>
+<script src="js/i18n.js?v=7aadc4a0"></script>
+<script src="js/engine.js?v=7aadc4a0"></script>
+<script src="js/qec.js?v=7aadc4a0"></script>
+<script src="js/export.js?v=7aadc4a0"></script>
+<script src="js/formula.js?v=7aadc4a0"></script>
+<script src="js/jobs.js?v=7aadc4a0"></script>
+<script src="js/app.js?v=7aadc4a0"></script>
+<script src="js/code.js?v=7aadc4a0"></script>
+<script src="js/qec-ui.js?v=7aadc4a0"></script>
+<script src="js/optimal.js?v=7aadc4a0"></script>
+<script src="js/optimal-ui.js?v=7aadc4a0"></script>
+<script src="js/guide.js?v=7aadc4a0"></script>
 </body>
 </html>

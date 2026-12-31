@@ -7,6 +7,7 @@ A quantum circuit simulator that runs in the browser, with a laboratory for quan
 - **Circuit:** drag more than 70 gates onto the wires and see the state, its formula at every step, amplitudes, Bloch spheres, noise and measurement. The OpenQASM code can be edited next to the circuit, and exported to Qiskit, Cirq, Braket, Q#, CUDA-Q, PennyLane and Stim.
 - **Error correction:** surface, Steane, Shor and custom codes, a decode-it-yourself mode, repeated rounds and threshold simulation.
 - **Optimal codes:** a map of the best code of up to seven qubits for biased noise, with a proven guarantee.
+- **Guide:** [how to use each part](https://pifparfait.github.io/syndromelab/#guide), with examples that open with a click.
 
 English, Spanish and French. There is nothing to install or build: serve this folder with any web server, for example `python3 -m http.server`.
 The circuit editor is inspired by [Quirk](https://algassert.com/quirk), and the CHSH, quantum eraser and symmetry breaking examples are adapted from it (Apache License 2.0). The QAOA and H₂ examples use the problems of the [PennyLane demos](https://pennylane.ai/qml/demonstrations). The programs were written with the assistance of Claude (Anthropic).
