@@ -5,8 +5,8 @@ const { G, span, mk } = MQ, CW = 54, RH = 54, LEFT = 58, TOP = 26, ALIVE = () =>
 const simPool = makePool(1);
 
 // ---------- ejemplos ----------
+const cell = s => { if (!s) return null; const m = /^(\w+)(?:\(([^]*)\))?(?::(\d+))?$/.exec(s); return mk(m[1], m[2] ? m[2].split(';') : null, m[3] ? +m[3] : null); };
 const ex = (n, ...cols) => { // celdas: 'H', 'RX(pi/2)', 'QFT:3', '' = vacía
-  const cell = s => { if (!s) return null; const m = /^(\w+)(?:\(([^]*)\))?(?::(\d+))?$/.exec(s); return mk(m[1], m[2] ? m[2].split(';') : null, m[3] ? +m[3] : null); };
   return { n, cols: cols.map(c => { const v = c.split(' ').map(x => cell(x === '.' ? '' : x)); while (v.length < n) v.push(null); return v; }) };
 };
 const EX = {
@@ -14,6 +14,8 @@ const EX = {
     'Bell pair': ex(2, 'H', 'c1 X'),
     '5-qubit GHZ state': ex(5, 'H', 'c1 X', '. c1 X', '. . c1 X', '. . . c1 X'),
     'Teleportation': ex(3, 'XP(t)', 'ZP(2t)', 'DB H', '. c1 X', 'c1 X', 'H', 'M M', '. c1 X', 'c1 . Z', '. . DB'),
+    'Bell inequality test (CHSH)': ex(5, 'H', 'c1 . . . X', 'XP(-1/4) H . H', '. M . M', 'XP(1/2) c1', '. . . c1 XP(1/2)', 'M . . . M', '. c1 X c1', 'c1 . X', '. . X . c1', '. . X', '. . DP'),
+    'Delayed-choice quantum eraser': ex(5, '. . H', 'X . c1', '. QFT:4', '. M M M M', 'H', 'PS0'),
     'Superdense coding (sends 11)': ex(2, 'H', 'c1 X', 'X', 'Z', 'c1 X', 'H', 'M M'),
   },
   'Algorithms': {
@@ -22,10 +24,23 @@ const EX = {
     'Fourier transform': ex(5, 'X . X', 'QFT:5'),
     'Fourier clock (animated)': ex(4, 'H H H H', 'ZP(2t) ZP(4t) ZP(8t) ZP(16t)', 'IQFT:4'),
     'Phase estimation (5/16)': ex(5, 'H H H H X', 'c1 . . . P(2pi*5/16)', '. c1 . . P(4pi*5/16)', '. . c1 . P(8pi*5/16)', '. . . c1 P(16pi*5/16)', 'IQFT:4'),
+    'MaxCut on a square (QAOA)': ex(4, 'H H H H', ...[['pi/2', 'pi/4'], ['3pi/4', '-pi/2']].flatMap(([g, b]) => [`RZZ(${g}) RZZ(${g})`, `. RZZ(${g}) RZZ(${g})`, `. . RZZ(${g}) RZZ(${g})`, `RZZ(${g}) . . RZZ(${g})`, Array(4).fill(`RX(${b})`).join(' ')])),
+    'H₂ molecule ground state (VQE)': ex(4, '. . RY(-0.2097)', '. . c1 X', 'X . c0', '. X c0'),
+    'Magnetic chain in time (Ising)': ex(5, ...Array(4).fill(0).flatMap(() => ['RZZ(-pi*t/2) RZZ(-pi*t/2)', '. RZZ(-pi*t/2) RZZ(-pi*t/2)', '. . RZZ(-pi*t/2) RZZ(-pi*t/2)', '. . . RZZ(-pi*t/2) RZZ(-pi*t/2)', Array(5).fill('RX(-pi*t/2)').join(' ')])),
+    'Reversible addition (3 + 6)': (() => { // sumador de Cuccaro: q0 acarreo, B en q1 q3 q5, A en q2 q4 q6, q7 acarreo final
+      const n = 8, col = o => Array.from({ length: n }, (_, q) => o[q] || '.').join(' '), cx = (c, t) => col({ [c]: 'c1', [t]: 'X' }), T = (a, b, t) => col({ [a]: 'c1', [b]: 'c1', [t]: 'X' }), U = [[0, 1, 2], [2, 3, 4], [4, 5, 6]];
+      return ex(n, col({ 2: 'X', 4: 'X', 3: 'X', 5: 'X' }), ...U.flatMap(([c, b, a]) => [cx(a, b), cx(a, c), T(c, b, a)]), cx(6, 7), ...U.reverse().flatMap(([c, b, a]) => [T(c, b, a), cx(a, c), cx(c, b)]));
+    })(),
     'Shor: period of 7ˣ mod 15': ex(7, 'H H H X', 'c1 . . MULM(7;15):4', '. c1 . MULM(4;15):4', 'IQFT:3', 'M M M'),
   },
   'Noise and correction': {
     'Bell pair with depolarizing noise': ex(2, 'H', 'c1 X', 'DEP(t/2) DEP(t/2)'),
+    'Breaking symmetry without randomness': ex(4, 'H', '. . H', 'c1 X', '. . c1 X', '. SWAP . SWAP', 'c1 X', '. . c1 X', 'SX c0', '. . SX c0', '. SX . SX', 'M M M M'),
+    'Bell pair from a parity check': ex(2, 'H H', 'PZZ PZZ', 'DB DB'),
+    'Magic state distillation (15 to 1)': (() => { // q0 a q3 comprueban, q4 sale destilado, q5 es un estado sin destilar para comparar
+      const o = ['H H H H H H']; let v = 0; for (let i = 1; i <= 16; i++) { const w = i === 16 ? 0 : i ^ i >> 1, b = Math.log2(v ^ w); v = w; o.push(Array.from({ length: 5 }, (_, q) => q === b ? 'c1' : q === 4 ? 'X' : '.').join(' ')); if (w) o.push(`. . . . Tdg${i === 1 ? ' T' : ''}`, `. . . . PF(0.05)${i === 1 ? ' PF(0.05)' : ''}`); }
+      return ex(6, ...o, 'PSP PSP PSP PSP', '. . . . DB DB');
+    })(),
     '3-qubit repetition with noise': ex(4, 'RY(pi/3) . . RY(pi/3)', 'DB . . DB', 'c1 X', 'c1 . X', 'BF(0.1) BF(0.1) BF(0.1) BF(0.1)', 'c1 X', 'c1 . X', 'X c1 c1', 'DB . . DB'),
   },
 };
@@ -34,6 +49,20 @@ const EX = {
   EX['Noise and correction']['Shor code against a Y error'] = ex(9, 'RY(pi/3)', cx(0, 3), cx(0, 6), 'H . . H . . H', ...bl(b => cx(b, b + 1)), ...bl(b => cx(b, b + 2)), one('Y', 4),
     ...bl(b => cx(b, b + 1)), ...bl(b => cx(b, b + 2)), 'X c1 c1', '. . . X c1 c1', '. . . . . . X c1 c1', 'H . . H . . H', cx(0, 3), cx(0, 6), 'X . . c1 . . c1', 'DB');
 }
+
+// qué mirar en cada ejemplo
+const ABOUT = {
+  'Bell inequality test (CHSH)': 'Two players win 85.4% of the rounds. Without entanglement, no strategy passes 75%.',
+  'Delayed-choice quantum eraser': 'The histogram shows interference fringes. Delete the H on q0 and they vanish, because q0 then tells the path.',
+  'MaxCut on a square (QAOA)': 'Two rounds are enough here: only the two perfect cuts, 0101 and 1010, remain.',
+  'H₂ molecule ground state (VQE)': 'The optimal angle gives −1.1362 hartree, the exact energy in this basis. It needs only 3 CNOTs.',
+  'Magnetic chain in time (Ising)': 'Four Trotter steps. Move t to see the spins turn and get entangled.',
+  'Reversible addition (3 + 6)': 'Cuccaro adder. A = 3 stays in q2 q4 q6, and q1 q3 q5 q7 end with the sum, 9.',
+  'Breaking symmetry without randomness': 'Both sides, q0 q1 and q2 q3, run the same steps, yet they always end up different.',
+  'Bell pair from a parity check': 'No CNOT here: measuring only the ZZ parity leaves the two qubits entangled. Lattice surgery works this way.',
+  'Magic state distillation (15 to 1)': 'Every T gate fails 5% of the time. The distilled qubit q4 fails about 0.5%, against 5% for q5.',
+};
+let about = null;
 
 // ---------- estado del editor ----------
 let C = EX['Algorithms']['Grover: search for |101⟩'], undo = [], redo = [], upto = null, sel = null, armed = null, R = null, T = 0, playing = !matchMedia('(prefers-reduced-motion:reduce)').matches, shots = null, busy = false, dirty = false;
@@ -47,7 +76,7 @@ const at = (k, q) => { // puerta que ocupa la celda, aunque empiece más arriba
   return null;
 };
 function compact() { const keep = [], map = []; C.cols.forEach((c, i) => { map[i] = keep.length; if (c.some(Boolean)) keep.push(c); }); if (sel) sel.k = map[sel.k] == null ? keep.length : map[sel.k]; C.cols = keep; if (upto != null && upto >= C.cols.length) upto = null; }
-function commit(f) { undo.push(JSON.stringify(C)); if (undo.length > 200) undo.shift(); redo = []; C = copy(C); f(); compact(); changed(); }
+function commit(f) { undo.push(JSON.stringify(C)); if (undo.length > 200) undo.shift(); redo = []; about = null; C = copy(C); f(); compact(); changed(); }
 function changed() { stopRun(); $('simline').textContent = simHint(); simMsg = simHint; live = usesT(C); shots = null; $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; $('time').hidden = !live; draw(); inspector(); sim(); try { localStorage.setItem('mq-circ', JSON.stringify(MQ.toJson(C))); } catch (er) { /* sin almacenamiento */ } if (live) tick(); if (self.codeSync) codeSync(); }
 function put(k, q, g, insert) {
   if (span(g) > C.n) g.s = C.n; q = Math.max(0, Math.min(q, C.n - span(g)));
@@ -56,13 +85,27 @@ function put(k, q, g, insert) {
   for (let j = q; j < q + span(g); j++) { const o = at(k, j); if (o) C.cols[k][o.q] = null; }
   C.cols[k][q] = g; sel = { k, q };
 }
-function load(c, keepHash) { undo.push(JSON.stringify(C)); redo = []; C = copy(c); upto = null; sel = null; T = 0; $('scroll').scrollLeft = 0; if (!keepHash) location.hash = 'circuito'; changed(); }
+// Grupos de la paleta que colocan varias celdas de una vez
+const PRE = { CX: ['CNOT', 'CNOT: flips the target if the control is |1⟩', 'c1 X'], CY: ['CY', 'Applies Y to the target if the control is |1⟩', 'c1 Y'], CZ: ['CZ', 'Flips the phase if both are |1⟩', 'c1 Z'], CCX: ['CCX', 'Toffoli: flips the target if both controls are |1⟩', 'c1 c1 X'],
+  X4: ['X¼', 'Eighth turn about X', 'XP(1/4)'], X4dg: ['X⁻¼', 'Inverse eighth turn about X', 'XP(-1/4)'], Y4: ['Y¼', 'Eighth turn about Y', 'YP(1/4)'], Y4dg: ['Y⁻¼', 'Inverse eighth turn about Y', 'YP(-1/4)'], DEC: ['−k', 'Subtracts k from the register (mod 2ⁿ)', 'ADD(-1):3'],
+  ADDA: ['+A', G.ADDA.d, 'INA:2 ADDA:2'], SUBA: ['−A', G.SUBA.d, 'INA:2 SUBA:2'], MAC: ['+AB', G.MAC.d, 'INA:2 INB:2 MAC:3'], MSC: ['−AB', G.MSC.d, 'INA:2 INB:2 MSC:3'],
+  ...Object.fromEntries(['LT', 'GT', 'LE', 'GE', 'EQ', 'NE'].map(k => [k, [G[k].l, G[k].d, `INA:2 INB:2 ${k}`]])) };
+const info_ = id => PRE[id] ? { l: PRE[id][0], d: PRE[id][1] } : id === 'SWAP' ? { l: 'SWAP', d: 'Swaps two qubits' } : G[id], pickG = id => PRE[id] ? { g: id } : mk(id);
+const cellsOf = g => PRE[g.g] ? PRE[g.g][2].split(' ').map(cell) : G[g.g].two || G[g.g].many ? [copy(g), copy(g)] : null;
+function place(k, q, g, insert) { // desde la paleta: si es un grupo, va en una columna propia
+  const L = cellsOf(g), H = L && L.reduce((a, x) => a + span(x), 0), free = !C.cols[k] || !C.cols[k].some(Boolean); if (!L) return put(k, q, g, insert);
+  if (L.length === 1) return put(k, q, L[0], insert); if (!insert && !free && G[g.g] && G[g.g].many && C.cols[k].some(x => x && x.g === g.g)) return put(k, q, copy(g)); // otra casilla para la misma paridad
+  if (H > MQ.MAXN) return; while (C.n < H) { C.n++; C.cols.forEach(c => c.push(null)); }
+  q = Math.max(0, Math.min(q, C.n - H)); if (!insert && !free) { k++; insert = k < C.cols.length && C.cols[k].some(Boolean); }
+  let r = q; L.forEach((x, i) => { put(k, r, x, insert && !i); r += span(x); }); sel = { k, q: r - span(L[L.length - 1]) };
+}
+function load(c, keepHash, name) { undo.push(JSON.stringify(C)); redo = []; C = copy(c); about = name && ABOUT[name] ? name : null; upto = null; sel = null; T = 0; $('scroll').scrollLeft = 0; if (!keepHash) location.hash = 'circuito'; changed(); }
 
 // ---------- dibujo ----------
 const mixc = p => `color-mix(in oklab,var(--w0),var(--one) ${Math.round(Math.max(0, Math.min(1, p)) * 100)}%)`;
-const FAM = {}; Object.entries({ f1: 'H S Sdg T Tdg', f2: 'X Y Z SX SXdg SY SYdg SWAP', f3: 'c1 c0 cp cm', f4: 'RX RY RZ P XP YP ZP U', f5: 'QFT IQFT ADD MULM', f6: 'BF PF DEP AD', f7: 'M R0 PS0 PS1 DB DP' }).forEach(([f, l]) => l.split(' ').forEach(g => FAM[g] = f)); // color de cada familia
-const sub = g => g.p && !['QFT', 'IQFT'].includes(g.g) ? (g.g === 'MULM' ? '' : g.p.join(', ')) : '';
-const lab = g => { if (g.g === 'MULM') return '×' + g.p[0] + ' mod ' + g.p[1]; if (g.g === 'ADD') return '+' + g.p[0]; return tr(G[g.g].l); };
+const FAM = {}; Object.entries({ f1: 'H S Sdg T Tdg GP', f2: 'X Y Z SX SXdg SY SYdg I X4 X4dg Y4 Y4dg', f8: 'CX CY CZ CCX SWAP RXX RYY RZZ ISWAP ISWAPdg SQSW SQSWdg', f3: 'c1 c0 cp cm cyp cym', f4: 'RX RY RZ P XP YP ZP U', f5: 'QFT IQFT ADD DEC MULM GRAD REV ROTL ROTR INA INB ADDA SUBA MAC MSC LT GT LE GE EQ NE', f6: 'BF YF PF DEP AD PD', f7: 'M MX MY R0 PS0 PS1 PSP PSM PSI PSJ PZZ PXX DB DP' }).forEach(([f, l]) => l.split(' ').forEach(g => FAM[g] = f)); // color de cada familia
+const sub = g => g.p ? (g.g === 'MULM' ? '' : g.p.join(', ')) : '';
+const lab = g => { if (g.g === 'MULM') return '×' + g.p[0] + ' mod ' + g.p[1]; if (g.g === 'ADD') return /^-/.test(g.p[0]) ? '−' + g.p[0].slice(1) : '+' + g.p[0]; return tr(info_(g.g).l); };
 function sphere(cx, cy, r, v) { // esfera de Bloch: X hacia el lector (abajo-izquierda), Y a la derecha, Z arriba
   const px = cx + r * (v[1] - .38 * v[0]), py = cy + r * (-v[2] + .28 * v[0]), len = Math.hypot(...v);
   return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--key)" stroke="var(--mute)"/><ellipse cx="${cx}" cy="${cy}" rx="${r}" ry="${r * .28}" fill="none" stroke="var(--line)"/><path d="M${cx} ${cy - r}V${cy + r}" stroke="var(--line)"/><path d="M${cx} ${cy}L${px.toFixed(1)} ${py.toFixed(1)}" stroke="var(--one)" stroke-width="2.5"/><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${len < .02 ? 4 : 3.5}" fill="var(--one)"/>`;
@@ -70,7 +113,8 @@ function sphere(cx, cy, r, v) { // esfera de Bloch: X hacia el lector (abajo-izq
 function gateSvg(g, k, q, off, err) {
   const x = LEFT + k * CW + CW / 2, y = TOP + q * RH + RH / 2, d = G[g.g], s = span(g), t = esc(lab(g));
   let b = '';
-  if (d.ctl) b = d.ax ? `<circle cx="${x}" cy="${y}" r="9" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/><path d="M${x - 9} ${y}h18${d.val ? `M${x} ${y - 9}v18` : ''}" stroke="var(--ink)" stroke-width="2"/>` : `<circle cx="${x}" cy="${y}" r="7" fill="${d.val ? 'var(--ink)' : 'var(--card)'}" stroke="var(--ink)" stroke-width="2.5"/>`;
+  if (d.ctl && d.ax === 'Y') b = `<circle cx="${x}" cy="${y}" r="9" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/><path d="M${x - 6.4} ${y + 6.4}l12.8-12.8${d.val ? `M${x - 6.4} ${y - 6.4}l12.8 12.8` : ''}" stroke="var(--ink)" stroke-width="2"/>`;
+  else if (d.ctl) b = d.ax ? `<circle cx="${x}" cy="${y}" r="9" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/><path d="M${x - 9} ${y}h18${d.val ? `M${x} ${y - 9}v18` : ''}" stroke="var(--ink)" stroke-width="2"/>` : `<circle cx="${x}" cy="${y}" r="7" fill="${d.val ? 'var(--ink)' : 'var(--card)'}" stroke="var(--ink)" stroke-width="2.5"/>`;
   else if (g.g === 'SWAP') b = `<path d="M${x - 8} ${y - 8}l16 16m0-16l-16 16" stroke="var(--ink)" stroke-width="3"/>`;
   else if (g.g === 'DB' || g.g === 'DP') {
     const v = R && R.wires && R.wires[k + 1] && R.wires[k + 1][q], p = v ? (1 - v[2]) / 2 : null; b = `<rect class="b" x="${x - 21}" y="${y - 21}" width="42" height="42" rx="4"/>`;
@@ -79,7 +123,7 @@ function gateSvg(g, k, q, off, err) {
     const h = (s - 1) * RH + 40, L = lab(g).length, pr = g.g === 'ADD' ? '' : sub(g);
     b = `<rect class="b" x="${x - 21}" y="${y - 20}" width="42" height="${h}" rx="2"/>${g.g === 'M' ? '' : `<rect class="fb" x="${x - 21}" y="${y - 20}" width="5" height="${h}"/>`}`;
     if (s > 1 && L > 5) b += `<text transform="translate(${x + 5} ${y - 20 + h / 2})rotate(-90)" text-anchor="middle" font-size="15" font-weight="600">${t}</text>`;
-    else b += `<text x="${x}" y="${y - 20 + h / 2 + (pr ? 0 : 6)}" text-anchor="middle" font-size="${L > 5 ? 11 : L > 3 ? 13 : 17}" font-weight="600"${L > 6 ? ' textLength="38" lengthAdjust="spacingAndGlyphs"' : ''}>${t}</text>`;
+    else b += `<text x="${x}" y="${y - 20 + h / 2 + (pr ? 0 : 6)}" text-anchor="middle" font-size="${L > 4 ? 11 : L > 3 ? 13 : 17}" font-weight="600"${L > 6 ? ' textLength="38" lengthAdjust="spacingAndGlyphs"' : ''}>${t}</text>`;
     if (pr) b += `<text x="${x}" y="${y - 20 + h / 2 + 14}" text-anchor="middle" font-size="11">${esc(pr.length > 7 ? pr.slice(0, 6) + '…' : pr)}</text>`;
   }
   return `<g class="gate ${FAM[g.g]}${d.nu && d.ps ? ' n' : ''}${d.disp ? ' d' : ''}${g.g === 'M' ? ' inv' : ''}${err ? ' badg' : ''}${off ? ' off' : ''}" data-k="${k}" data-q="${q}"><title>${esc(tr(d.d) + (err ? '. ' + err : ''))}</title><rect x="${x - 23}" y="${y - 23}" width="46" height="${(s - 1) * RH + 46}" fill="transparent"/>${b}</g>`;
@@ -98,7 +142,9 @@ function draw() {
   if (end && (upto != null || running)) out.push(`<rect x="${X(end - 1) + 1}" y="${TOP}" width="${CW - 2}" height="${n * RH}" rx="6" fill="var(--one)" opacity=".14"/>`);
   C.cols.forEach((col, k) => {
     const info = MQ.columnInfo(col, T), ctl = info.ctl, off = k >= end;
-    if (ctl.length || info.sw.length > 1) { const qs = []; col.forEach((g, q) => { if (g && !G[g.g].disp) { qs.push(q); } }); if (qs.length > 1) out.push(`<path d="M${X(k) + CW / 2} ${TOP + Math.min(...qs) * RH + RH / 2}V${TOP + Math.max(...qs) * RH + RH / 2}" stroke="var(--ink)" stroke-width="2"${off ? ' opacity=".3"' : ''}/>`); }
+    const inp = col.some(g => g && G[g.g].input);
+    [info.sw, ...info.pairs.map(p => p.slice(1)), ...info.par.map(([, qs]) => [qs[0], qs[qs.length - 1]])].forEach(p => { if (!ctl.length && !inp && p.length === 2) out.push(`<path d="M${X(k) + CW / 2} ${TOP + p[0] * RH + RH / 2}V${TOP + p[1] * RH + RH / 2}" stroke="var(--ink)" stroke-width="2"${off ? ' opacity=".3"' : ''}/>`); });
+    if (ctl.length || inp) { const qs = []; col.forEach((g, q) => { if (g && !G[g.g].disp && (ctl.length || G[g.g].input || G[g.g].need || G[g.g].cmp)) { qs.push(q); } }); if (qs.length > 1) out.push(`<path d="M${X(k) + CW / 2} ${TOP + Math.min(...qs) * RH + RH / 2}V${TOP + Math.max(...qs) * RH + RH / 2}" stroke="var(--ink)" stroke-width="2"${off ? ' opacity=".3"' : ''}/>`); }
     col.forEach((g, q) => { if (g) out.push(gateSvg(g, k, q, off, info.bad[q] || (R && R.bad && R.bad[k + ',' + q]))); });
   });
   if (sel) { const g = C.cols[sel.k] && C.cols[sel.k][sel.q]; out.push(`<rect x="${X(sel.k) + 2}" y="${TOP + sel.q * RH + 2}" width="${CW - 4}" height="${span(g) * RH - 4}" rx="7" fill="none" stroke="var(--z)" stroke-width="2.5" pointer-events="none"/>`); }
@@ -122,10 +168,10 @@ function tick() { if (raf) return; last = performance.now(); const f = now => { 
 // ---------- botón Simular: recorre el circuito ----------
 const and = (a, b) => tr`${a} and ${b}`;
 function describe(k) { // qué hizo la columna k (contando desde 1)
-  if (!k) return tr`Start: all qubits in |0⟩.`; const col = C.cols[k - 1], when = [], what = [], sw = [];
+  if (!k) return tr`Start: all qubits in |0⟩.`; const col = C.cols[k - 1], when = [], what = [], sw = [], seen = {};
   col.forEach((g, q) => {
     if (!g) return; const s = span(g), qs = s > 1 ? tr`q${q} to q${q + s - 1}` : 'q' + q;
-    if (G[g.g].ctl) when.push(tr`q${q} is ${{ c1: '|1⟩', c0: '|0⟩', cp: '|−⟩', cm: '|+⟩' }[g.g]}`); else if (g.g === 'SWAP') sw.push('q' + q); else if (G[g.g].disp) return;
+    if (G[g.g].ctl) when.push(tr`q${q} is ${{ c1: '|1⟩', c0: '|0⟩', cp: '|−⟩', cm: '|+⟩', cyp: '|−i⟩', cym: '|i⟩' }[g.g]}`); else if (g.g === 'SWAP') sw.push('q' + q); else if (G[g.g].two && seen[g.g] == null) seen[g.g] = q; else if (G[g.g].two) what.push(tr`${lab(g) + (g.p ? `(${g.p.join(', ')})` : '')} on ${and('q' + seen[g.g], 'q' + q)}`); else if (G[g.g].disp || G[g.g].input) return; else if (G[g.g].many) { if (!col.slice(q + 1).some(h => h && h.g === g.g)) what.push(tr`measure the ${G[g.g].ax} parity of ${col.map((h, r) => h && h.g === g.g ? 'q' + r : '').filter(Boolean).reduce(and)}`); }
     else if (g.g === 'M') what.push(tr`measure ${qs}`); else if (g.g === 'R0') what.push(tr`reset ${qs}`); else what.push(tr`${lab(g) + (g.p && !/^(ADD|MULM)$/.test(g.g) ? `(${g.p.join(', ')})` : '')} on ${qs}`);
   });
   if (sw.length) what.push(tr`swap ${sw.reduce(and)}`); return tr`Column ${k} of ${C.cols.length}: ${what.join(', ') || tr`only displays or controls`}` + (when.length ? tr`, if ${when.reduce(and)}` : '') + '.';
@@ -155,7 +201,7 @@ const ket = (i, n) => '|' + i.toString(2).padStart(n, '0') + '⟩', LUT = Array.
 const hue = (re, im) => LUT[Math.floor((Math.atan2(im, re) / (2 * Math.PI) + 1) * 256) % 256];
 let ampGeo = null;
 function show() {
-  draw(); inner(); $('ampread').textContent = ''; const r = R, cnt = C.cols.reduce((a, c) => a + c.filter(g => g && !G[g.g].disp).length, 0), errs = Object.values(r.bad);
+  draw(); inner(); $('ampread').textContent = ''; const r = R, cnt = C.cols.reduce((a, c) => a + c.filter((g, i) => g && !G[g.g].disp && !G[g.g].input && !((G[g.g].two || G[g.g].many) && c.slice(0, i).some(h => h && h.g === g.g))).length, 0), errs = Object.values(r.bad);
   if (errs.length) $('stats').innerHTML = `<span class="err">${esc(errs[0])}. ${r.dead ? tr`There is no state to show.` : tr`That gate is ignored.`}</span>`;
   else $('stats').innerHTML = tr`${`<b>${cnt}</b> ` + (cnt === 1 ? tr`operation` : tr`operations`)} in <b>${num(r.ms, 1)} ms</b>` + ' · ' + (r.pure ? tr`pure state` : tr`mixed state` + (r.branches > 1 ? tr` (${r.branches} branches)` : '')) + (r.sampled ? tr`, approximated by sampling` : '') + (r.wires.length ? '' : ' · ' + tr`wires are not coloured for circuits this large`) + (r.keep < .99999 ? ' · ' + tr`postselection keeps <b>${pc(r.keep, 2)}</b>` : '') + (upto != null ? ' · ' + tr`showing after column ${upto} of ${C.cols.length}` : '');
   if (r.dead) { formula(); $('top').innerHTML = $('hax').innerHTML = ''; $('mi').innerHTML = ''; const c = $('amp'); c.getContext('2d').clearRect(0, 0, c.width, c.height); ampGeo = null; $('shoot').disabled = true; return; }
@@ -197,6 +243,7 @@ $('amp').addEventListener('pointermove', e => {
   if (!ampGeo || !R || !R.probs) return; const b = $('amp').getBoundingClientRect(), x = Math.floor((e.clientX - b.left) / ampGeo.s), y = Math.floor((e.clientY - b.top) / ampGeo.s), i = ampGeo.top ? ampGeo.top[Math.floor(y / ampGeo.f) * ampGeo.gx + Math.floor(x / ampGeo.f)] : y * ampGeo.cx + x; if (x < 0 || y < 0 || x >= ampGeo.cx || y >= ampGeo.cy) return;
   $('ampread').textContent = ket(i, R.n) + '  ' + pc(R.probs[i], 3) + (R.pure ? `  ${num(R.re[i], 4)} ${R.im[i] < 0 ? '−' : '+'} ${num(Math.abs(R.im[i]), 4)}i` : '');
 });
+let topBest = '';
 function top_() {
   const p = R.probs, best = []; let min = 1e-6;
   for (let i = 0; i < p.length; i++) if (p[i] > min) { best.push(i); if (best.length > 64) { best.sort((a, b) => p[b] - p[a] || a - b); best.length = 10; min = p[best[9]]; } }
@@ -204,6 +251,8 @@ function top_() {
   const top = Math.max(...rest.map(i => p[i]), shots ? Math.max(...rest.map(i => (shots[i] || 0) / 1024)) : 0), mx = $('hfull').checked ? 1 : [.02, .04, .1, .2, .4, .6, .8, 1].find(v => v >= top - 1e-9) || 1; // el eje acaba en un número redondo
   $('hax').innerHTML = [0, 1, 2, 3, 4].map(i => `<span style="bottom:${i * 25}%">${pc(mx * i / 4, mx < .04 ? 2 : mx < .3 ? 1 : 0)}</span>`).join(''); $('top').style.setProperty('--ow', Math.max(all && R.n > 4 ? 34 : 44, 8 * R.n + 26) + 'px');
   $('top').innerHTML = rest.map(i => `<div class="o"><code>${ket(i, R.n)}</code><span class="trk"><i style="height:${p[i] / mx * 100}%"></i>${shots ? `<u style="bottom:${(shots[i] || 0) / 1024 / mx * 100}%"></u>` : ''}</span><span>${shots ? (shots[i] || 0) + ' ×' : pc(p[i], p[i] > .9995 || !p[i] ? 0 : 1)}</span></div>`).join('');
+  const best_ = best[0], id = R.n + ':' + best_, box = $('top'), el = box.children[rest.indexOf(best_)]; // si la barra mayor queda fuera de la vista, se desplaza hasta ella
+  if (el && !(live && playing) && topBest !== id) { const a = el.offsetLeft - box.offsetLeft, w = el.offsetWidth; if (a < box.scrollLeft || a + w > box.scrollLeft + box.clientWidth) box.scrollLeft = a - (box.clientWidth - w) / 2; topBest = id; }
   $('shotnote').textContent = (all ? '' : tr`The 10 most likely outcomes. `) + (shots ? tr`The red mark is measured; the bar is exact.` : R.n > 1 ? tr`q${R.n - 1} on the left, q0 on the right.` : '');
 }
 $('hfull').onchange = () => { if (R && R.probs) top_(); };
@@ -222,11 +271,12 @@ function ent() {
 function inspector() {
   inner();
   const g = sel && C.cols[sel.k] && C.cols[sel.k][sel.q], b = $('insp');
-  if (armed) { b.innerHTML = `<span><b>${esc(lab(armed))}</b> ${esc(tr(G[armed.g].d))}. ${tr`Tap a circuit cell to place it.`}</span><button id="disarm">${tr`Release`}</button>`; $('disarm').onclick = () => arm(null); return; }
+  if (armed) { b.innerHTML = `<span><b>${esc(tr(info_(armed.g).l))}</b> ${esc(tr(info_(armed.g).d))}. ${tr`Tap a circuit cell to place it.`}</span><button id="disarm">${tr`Release`}</button>`; $('disarm').onclick = () => arm(null); return; }
+  if (!g && about) { b.innerHTML = `<span><b>${esc(tr(about))}</b> ${esc(tr(ABOUT[about]))}</span>`; return; }
   if (!g) { b.innerHTML = `<span>${tr`Drag a gate into the circuit, or tap it and then tap a cell. A wire turns red towards |1⟩ and widens when it is entangled or mixed.`}</span>`; return; }
   const d = G[g.g];
   b.innerHTML = `<span><b>${esc(tr(d.l))}</b> ${esc(tr(d.d))}</span>` + (d.ps || []).map((n, i) => `<label for="p${i}">${n}<input id="p${i}" value="${esc(g.p[i])}" autocomplete="off"></label>`).join('') + (d.span ? `<span class="step"><button id="sless" aria-label="${tr`Fewer qubits`}">−</button><output>${g.s} qubits</output><button id="smore" aria-label="${tr`More qubits`}">+</button></span>` : '') + `<button id="del">${tr`Delete`}</button><span class="err" id="perr" role="alert"></span>`;
-  (d.ps || []).forEach((_, i) => $('p' + i).onchange = e => { const v = e.target.value.trim(), { k, q } = sel; try { MQ.evalExpr(v, T); commit(() => C.cols[k][q].p[i] = v); } catch (er) { $('perr').textContent = er.message + '. ' + tr`Use numbers, pi, t, sin, cos, sqrt.`; } });
+  (d.ps || []).forEach((_, i) => $('p' + i).onchange = e => { const v = e.target.value.trim(), { k, q } = sel; try { MQ.evalExpr(v, T); commit(() => { const h = C.cols[k][q]; (G[h.g].two ? C.cols[k].filter(x => x && x.g === h.g) : [h]).forEach(x => x.p[i] = v); }); } catch (er) { $('perr').textContent = er.message + '. ' + tr`Use numbers, pi, t, sin, cos, sqrt.`; } });
   if (d.span) { const f = x => () => { const { k, q } = sel, s = g.s + x; if (s >= 1 && q + s <= C.n) commit(() => { const h = C.cols[k][q]; C.cols[k][q] = null; h.s = s; put(k, q, h); }); }; $('sless').onclick = f(-1); $('smore').onclick = f(1); $('sless').disabled = g.s <= 1; $('smore').disabled = sel.q + g.s >= C.n; }
   $('del').onclick = del;
 }
@@ -249,25 +299,27 @@ function inner() {
 }
 $('lv-ctl').onclick = () => { level = 'ctl'; inner(); }; $('lv-cx').onclick = () => { level = 'cx'; inner(); };
 $('inrep').onclick = () => { const I = $('lv-cx').getAttribute('aria-pressed') === 'true' ? inCache.B : inCache.A, k = sel.k; commit(() => { C.cols.splice(k, 1, ...(I.rest.some(Boolean) ? [I.rest] : []), ...copy(I.cols)); sel = null; }); };
-function del() { if (!sel) return; const o = at(sel.k, sel.q); if (o) commit(() => { C.cols[o.k][o.q] = null; }); }
-function arm(g) { armed = g; document.querySelectorAll('#palette button').forEach(b => b.setAttribute('aria-pressed', !!g && b.dataset.g === g.g)); inspector(); }
+function del() { if (!sel) return; const o = at(sel.k, sel.q); if (o) commit(() => { const c = C.cols[o.k]; if (G[o.g.g].two || (G[o.g.g].many && c.filter(x => x && x.g === o.g.g).length < 3)) c.forEach((x, q) => { if (x && x.g === o.g.g) c[q] = null; }); else c[o.q] = null; }); }
+function arm(g) { armed = g; document.querySelectorAll('#palette [data-g]').forEach(b => b.setAttribute('aria-pressed', !!g && b.dataset.g === g.g)); inspector(); }
 
 // ---------- paleta ----------
-const palette = () => { $('palette').innerHTML = [[tr`Controls`, 'c1 c0 cp cm'], [tr`Measure and reset`, 'M R0 PS0 PS1'], [tr`Gates`, 'H X Y Z S Sdg T Tdg SX SXdg SY SYdg SWAP'], [tr`With parameter`, 'RX RY RZ P XP YP ZP U'], [tr`Registers`, 'QFT IQFT ADD MULM'], [tr`Noise`, 'BF PF DEP AD'], [tr`Displays`, 'DB DP']].map(([t, l]) => `<section><h2>${t}</h2><div class="g">${l.split(' ').map(g => `<button data-g="${g}" aria-pressed="false" title="${esc(tr(G[g].d))}" aria-label="${esc(tr(G[g].l) + ': ' + tr(G[g].d))}"${` class="${FAM[g]}${tr(G[g].l).length > 4 ? ' w' : ''}"`}>${esc(tr(G[g].l))}</button>`).join('')}</div></section>`).join(''); }; palette();
+const shut = new Set(); try { JSON.parse(localStorage.getItem('mq-shut') || '[]').forEach(i => shut.add(i)); } catch (er) { /* sin almacenamiento */ }
+const palette = () => { $('palette').innerHTML = [[tr`Controls`, 'c1 c0 cp cm cyp cym'], [tr`Measure and reset`, 'M MX MY R0 PS0 PS1 PSP PSM PSI PSJ PZZ PXX'], [tr`Gates`, 'H X Y Z S Sdg T Tdg SX SXdg SY SYdg X4 X4dg Y4 Y4dg I GP'], [tr`Two and three qubits`, 'CX CY CZ CCX SWAP RXX RYY RZZ ISWAP ISWAPdg SQSW SQSWdg'], [tr`With parameter`, 'RX RY RZ P XP YP ZP U'], [tr`Registers`, 'QFT IQFT GRAD REV ROTL ROTR ADD DEC MULM'], [tr`Arithmetic with inputs`, 'INA INB ADDA SUBA MAC MSC LT GT LE GE EQ NE'], [tr`Noise`, 'BF YF PF DEP AD PD'], [tr`Displays`, 'DB DP']].map(([t, l], i) => `<section${shut.has(i) ? ' class="shut"' : ''}><h2><button type="button" data-s="${i}" aria-expanded="${!shut.has(i)}">${t}</button></h2><div class="g">${l.split(' ').map(g => `<button data-g="${g}" aria-pressed="false" title="${esc(tr(info_(g).d))}" aria-label="${esc(tr(info_(g).l) + ': ' + tr(info_(g).d))}"${` class="${FAM[g]}${tr(info_(g).l).length > 4 ? ' w' : ''}"`}>${esc(tr(info_(g).l))}</button>`).join('')}</div></section>`).join(''); }; palette();
 
 // ---------- arrastrar ----------
 let drag = null;
 const where = e => { const b = $('circ').getBoundingClientRect(), vis = $('scroll').getBoundingClientRect(), x = e.clientX - b.left - LEFT, y = e.clientY - b.top - TOP; if (e.clientX < vis.left || e.clientX > vis.right || y < -TOP || y > C.n * RH + 20 || x < -20) return null; let k = Math.max(0, Math.floor(x / CW)); const q = Math.max(0, Math.min(C.n - 1, Math.floor(y / RH))), f = x / CW, near = Math.round(f), ins = near > 0 && near < C.cols.length && Math.abs(f - near) * CW < 9; if (ins) k = near; return { k: Math.min(k, C.cols.length), q, ins: ins || k >= C.cols.length }; };
 function startDrag(e, g, from, off) { drag = { g, from, off: off || 0, x: e.clientX, y: e.clientY, on: false, id: e.pointerId, touch: e.pointerType === 'touch' }; }
-$('palette').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && e.button === 0) startDrag(e, mk(b.dataset.g), null); });
-$('palette').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !(drag && drag.on)) arm(armed && armed.g === b.dataset.g ? null : mk(b.dataset.g)); });
+$('palette').addEventListener('pointerdown', e => { const b = e.target.closest('[data-g]'); if (b && e.button === 0) startDrag(e, pickG(b.dataset.g), null); });
+$('palette').addEventListener('click', e => { const h = e.target.closest('[data-s]'); if (h) { const i = +h.dataset.s, s = !shut.has(i); s ? shut.add(i) : shut.delete(i); h.closest('section').classList.toggle('shut', s); h.setAttribute('aria-expanded', !s); try { localStorage.setItem('mq-shut', JSON.stringify([...shut])); } catch (er) { /* sin almacenamiento */ } return; }
+  const b = e.target.closest('[data-g]'); if (b && !(drag && drag.on)) arm(armed && armed.g === b.dataset.g ? null : pickG(b.dataset.g)); });
 $('circ').addEventListener('pointerdown', e => {
   if (e.button) return; if (e.target.closest('#head')) { drag = { head: true, on: true, id: e.pointerId }; e.preventDefault(); return; }
   const h = e.target.closest('.gate'); if (h && !armed) { const k = +h.dataset.k, q = +h.dataset.q, w = where(e); startDrag(e, C.cols[k][q], { k, q }, w ? w.q - q : 0); }
 });
 $('circ').addEventListener('click', e => {
   if (drag && drag.on) return; if (e.target.closest('#head')) return; const w = where(e); if (!w) return;
-  if (armed) return commit(() => put(w.k, w.q, copy(armed), w.ins && w.k < C.cols.length));
+  if (armed) return commit(() => place(w.k, w.q, copy(armed), w.ins && w.k < C.cols.length));
   const h = e.target.closest('.gate'); sel = h ? { k: +h.dataset.k, q: +h.dataset.q } : { k: w.k, q: w.q }; draw(); inspector();
 });
 addEventListener('pointermove', e => {
@@ -275,12 +327,12 @@ addEventListener('pointermove', e => {
   if (drag.head) { const x = e.clientX - $('circ').getBoundingClientRect().left - LEFT, k = Math.max(0, Math.min(C.cols.length, Math.round(x / CW))), u = k === C.cols.length ? null : k; if (u !== upto) { stopRun(); upto = u; say_(() => describe(k)); shots = null; draw(); sim(); } return; }
   if (!drag.on) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return; drag.on = true; const gh = $('ghost'); gh.textContent = lab(drag.g); gh.hidden = false; }
   const gh = $('ghost'); gh.style.left = e.clientX + 'px'; gh.style.top = e.clientY - (drag.touch ? 40 : 0) + 'px';
-  const w = where(e), d = $('drop'); drag.w = w; if (w) { const s = Math.min(span(drag.g), C.n), q = Math.max(0, Math.min(w.q - drag.off, C.n - s)), mid = w.ins && w.k < C.cols.length; d.setAttribute('x', LEFT + w.k * CW + (mid ? -6 : 2)); d.setAttribute('y', TOP + q * RH + 2); d.setAttribute('width', mid ? 12 : CW - 4); d.setAttribute('height', s * RH - 4); } else d.setAttribute('width', 0);
+  const w = where(e), d = $('drop'); drag.w = w; if (w) { const s = Math.min(!drag.from && cellsOf(drag.g) ? cellsOf(drag.g).reduce((a, x) => a + span(x), 0) : span(drag.g), C.n), q = Math.max(0, Math.min(w.q - drag.off, C.n - s)), mid = w.ins && w.k < C.cols.length; d.setAttribute('x', LEFT + w.k * CW + (mid ? -6 : 2)); d.setAttribute('y', TOP + q * RH + 2); d.setAttribute('width', mid ? 12 : CW - 4); d.setAttribute('height', s * RH - 4); } else d.setAttribute('width', 0);
 });
 const endDrag = e => {
   if (!drag || e.pointerId !== drag.id) return; const d = drag; $('ghost').hidden = true;
   if (d.on && !d.head && e.type === 'pointerup') {
-    const w = d.w; if (w) commit(() => { if (d.from) C.cols[d.from.k][d.from.q] = null; put(w.k, w.q - d.off, copy(d.g), w.ins); }); else if (d.from) commit(() => { C.cols[d.from.k][d.from.q] = null; sel = null; });
+    const w = d.w; if (w) commit(() => { if (d.from) C.cols[d.from.k][d.from.q] = null; (d.from ? put : place)(w.k, w.q - d.off, copy(d.g), w.ins); }); else if (d.from) commit(() => { C.cols[d.from.k][d.from.q] = null; sel = null; });
   } else if (d.on && !d.head) draw();
   setTimeout(() => { if (drag === d) drag = null; }, 0); if (!d.on) drag = null;
 };
@@ -296,14 +348,14 @@ addEventListener('keydown', e => {
   if (document.activeElement !== $('scroll')) return;
   const mv = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k], key = { h: 'H', x: 'X', y: 'Y', z: 'Z', s: 'S', t: 'T', m: 'M', c: 'c1', o: 'c0', w: 'SWAP' }[k];
   if (mv) { e.preventDefault(); sel = sel ? { k: Math.max(0, Math.min(C.cols.length, sel.k + mv[0])), q: Math.max(0, Math.min(C.n - 1, sel.q + mv[1])) } : { k: 0, q: 0 }; draw(); inspector(); $('scroll').scrollLeft = Math.max(0, LEFT + sel.k * CW - $('scroll').clientWidth / 2); }
-  else if (sel && (key || (k === 'enter' && armed))) { e.preventDefault(); const g = key ? mk(key) : copy(armed); commit(() => put(sel.k, sel.q, g)); }
+  else if (sel && (key || (k === 'enter' && armed))) { e.preventDefault(); const g = key ? mk(key) : copy(armed); commit(() => place(sel.k, sel.q, g)); }
 });
 $('undo').onclick = doUndo; $('redo').onclick = doRedo; $('clear').onclick = () => commit(() => { C.cols = []; sel = null; });
 $('qmore').onclick = () => commit(() => { C.n++; C.cols.forEach(c => c.push(null)); });
 $('qless').onclick = () => commit(() => { const q = C.n - 1; for (let k = 0; k < C.cols.length; k++) { const o = at(k, q); if (o) C.cols[k][o.q] = null; } C.n--; C.cols.forEach(c => c.length = C.n); if (sel && sel.q >= C.n) sel = null; });
 $('play').onclick = () => { playing = !playing; if (playing) shots = null; tick(); }; $('tt').oninput = e => { playing = false; T = +e.target.value; shots = null; tick(); sim(); };
 const examples = () => { $('examples').innerHTML = `<option value="">${tr`Examples…`}</option>` + Object.entries(EX).map(([g, o]) => `<optgroup label="${esc(tr(g))}">${Object.keys(o).map(k => `<option value="${esc(k)}">${esc(tr(k))}</option>`).join('')}</optgroup>`).join(''); }; examples();
-$('examples').onchange = e => { const v = e.target.value; for (const o of Object.values(EX)) if (o[v]) load(o[v]); e.target.value = ''; };
+$('examples').onchange = e => { const v = e.target.value; for (const o of Object.values(EX)) if (o[v]) load(o[v], false, v); e.target.value = ''; };
 
 // ---------- diálogo de texto ----------
 function dialog(title, tabs, canLoad) {

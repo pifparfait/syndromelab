@@ -1,7 +1,7 @@
 // Exportadores. El circuito se traduce a una lista común de operaciones y cada plataforma la escribe a su manera.
 (function (root) {
   'use strict';
-  const { G, columnInfo, span, qftOps } = root.MQ, PI = Math.PI;
+  const { G, columnInfo, span, qftOps, regOps } = root.MQ, PI = Math.PI;
   const LIM = 20000, tr = root.tr || require('./i18n.js').tr;
 
   // ---------- 1. lista común: {g, a, c:[[qubit, valor]], t:[qubits]} ----------
@@ -12,21 +12,44 @@
     // P^k = V · fase(πk) · V†; solo la fase necesita los controles
     const pow = (ax, q, k, c) => { const pre = ax === 'X' ? ['h'] : ax === 'Y' ? ['sdg', 'h'] : [], post = ax === 'X' ? ['h'] : ax === 'Y' ? ['h', 's'] : []; pre.forEach(g => add(g, q)); add('p', q, c, PI * k); post.forEach(g => add(g, q)); };
     const qft = (q, s, inv) => qftOps(q, s, inv).forEach(o => o[0] === 'h' ? add('h', o[1]) : o[0] === 's' ? add('swap', [o[1], o[2]]) : add('p', o[2], [[o[1], 1]], o[3]));
+    const pair = (id, a, b, v, c) => {
+      const cx = () => add('x', b, [[a, 1]]), both = (g, x) => { add(g, a, [], x); add(g, b, [], x); };
+      if (id === 'ISWAP' || id === 'ISWAPdg') { const s = id === 'ISWAP' ? 's' : 'sdg'; add(s, a, c); add(s, b, c); add('z', b, [...c, [a, 1]]); add('swap', [a, b], c); return; }
+      if (id === 'SQSW' || id === 'SQSWdg') { cx(); pow('X', a, id === 'SQSW' ? .5 : -.5, [...c, [b, 1]]); cx(); return; }
+      if (id === 'RXX') both('h'); if (id === 'RYY') both('rx', PI / 2); cx(); add('rz', b, c, v); cx(); if (id === 'RXX') both('h'); if (id === 'RYY') both('rx', -PI / 2);
+    };
     circ.cols.forEach((col, k) => {
       const info = columnInfo(col, t), bad = Object.values(info.bad); if (bad.length) throw new Error(tr`Column ${k + 1}: ${bad[0]}`);
       const c = info.ctl.map(q => [q, G[col[q].g].val]), ax = info.ctl.filter(q => G[col[q].g].ax);
-      ax.forEach(q => add('h', q));
+      const into = (q, x) => { if (x === 'Y') add('sdg', q); if (x !== 'Z') add('h', q); }, back = (q, x) => { if (x !== 'Z') add('h', q); if (x === 'Y') add('s', q); };
+      ax.forEach(q => into(q, G[col[q].g].ax));
+      info.par.forEach(([id, qs]) => { const x = G[id].ax, z = qs[qs.length - 1], r = qs.slice(0, -1); qs.forEach(q => into(q, x)); r.forEach(q => add('x', z, [[q, 1]])); add('measure', z); r.forEach(q => add('x', z, [[q, 1]])); qs.forEach(q => back(q, x)); }); // la paridad se reúne en un qubit, se mide y se deshace
       if (info.sw.length === 2) add('swap', info.sw, c);
+      info.pairs.forEach(([id, a, b]) => pair(id, a, b, (info.ps[a] || [])[0], c));
       col.forEach((g, q) => {
-        if (!g || G[g.g].ctl || G[g.g].disp || g.g === 'SWAP') return;
+        if (!g || G[g.g].ctl || G[g.g].disp || G[g.g].two || G[g.g].many || G[g.g].input) return;
         const p = info.ps[q] || [], n = g.g;
         if (FIX[n]) add(FIX[n], q, c, p[0]);
+        else if (n === 'I') add('id', q);
         else if (n === 'SX' && !c.length) add('sx', q);
         else if (/^S[XY]/.test(n)) pow(n[1], q, /dg/.test(n) ? -.5 : .5, c);
         else if (/^[XYZ]P$/.test(n)) pow(n[0], q, p[0], c);
         else if (n === 'U') { add('p', q, c, p[2]); add('ry', q, c, p[0]); add('p', q, c, p[1]); }
-        else if (n === 'QFT' || n === 'IQFT') qftOps(q, g.s, n === 'IQFT').forEach(o => o[0] === 'h' ? add('h', o[1], c) : o[0] === 's' ? add('swap', [o[1], o[2]], c) : add('p', o[2], [...c, [o[1], 1]], o[3]));
+        else if (n === 'GP') { if (c.length) { const [r, v] = c[c.length - 1], w = c.slice(0, -1); if (!v) add('x', r); add('p', r, w, p[0]); if (!v) add('x', r); } } // sin control no se puede observar
+        else if (/^(I?QFT|GRAD|REV|ROT[LR])$/.test(n)) regOps(n, q, g.s, p).forEach(o => o[0] === 'z' ? add('p', o[1], c, o[2]) : o[0] === 'h' ? add('h', o[1], c) : o[0] === 's' ? add('swap', [o[1], o[2]], c) : add('p', o[2], [...c, [o[1], 1]], o[3]));
         else if (n === 'ADD') { qft(q, g.s, false); for (let j = 0; j < g.s; j++) add('p', q + j, c, 2 * PI * (((p[0] % (1 << g.s)) * (1 << j)) % (1 << g.s)) / (1 << g.s)); qft(q, g.s, true); } // sumador de Draper
+        else if (G[n].need) { // sumador de Draper con las fases controladas por A (y B)
+          const [a, sa] = info.in.A, [b, sb] = G[n].need === 'A' ? [0, 1] : info.in.B; qft(q, g.s, false);
+          for (let i = 0; i < sa; i++) for (let j = 0; j < sb; j++) for (let m = 0; i + j + m < g.s; m++) add('p', q + m, [...c, [a + i, 1], ...(G[n].need === 'A' ? [] : [[b + j, 1]])], G[n].sg * 2 * PI * 2 ** (i + j + m - g.s));
+          qft(q, g.s, true);
+        }
+        else if (G[n].cmp) { // el bit más alto en que A y B difieren decide; B guarda A⊕B mientras tanto
+          const [a, sa] = info.in.A, [b, sb] = info.in.B, S = Math.max(sa, sb), both = Math.min(sa, sb), swap = n === 'GT' || n === 'LE'; if (/^(LE|GE|NE)$/.test(n)) add('x', q, c);
+          const fold = () => { for (let j = 0; j < both; j++) add('x', b + j, [[a + j, 1]]); }, diff = j => j < sb ? b + j : a + j; fold(); const same = (from) => Array.from({ length: S - from }, (_, i) => [diff(from + i), 0]);
+          if (n === 'EQ' || n === 'NE') add('x', q, [...c, ...same(0)]);
+          else for (let j = S - 1; j >= 0; j--) { const hi = same(j + 1); if (j < both) add('x', q, [...c, ...hi, [b + j, 1], [a + j, swap ? 1 : 0]]); else if ((j < sb) !== swap) add('x', q, [...c, ...hi, [diff(j), 1]]); }
+          fold();
+        }
         else if (n === 'MULM') {
           if (g.s > 6) throw new Error(tr`“×k mod N” can only be exported up to 6 qubits`);
           const f = v => v < p[1] ? v * p[0] % p[1] : v, seen = new Set(), D = 1 << g.s;
@@ -38,11 +61,15 @@
           for (let v = 0; v < D; v++) { if (seen.has(v)) continue; const cy = [v]; seen.add(v); for (let w = f(v); w !== v; w = f(w)) { cy.push(w); seen.add(w); } for (let i = 1; i < cy.length; i++) trans(cy[0], cy[i]); }
         }
         else if (n === 'M') add('measure', q);
+        else if (n === 'MX' || n === 'MY') { into(q, G[n].ax); add('measure', q); back(q, G[n].ax); }
+        else if (G[n].post != null) { into(q, G[n].ax); add('post', q, [], G[n].post); back(q, G[n].ax); }
         else if (n === 'R0') add('reset', q);
         else if (n === 'PS0' || n === 'PS1') add('post', q, [], +n[2]);
+        else if (n === 'YF') { add('sdg', q); add('nx', q, [], p[0]); add('s', q); } // S·X·S† = Y
+        else if (n === 'PD') add('nz', q, [], (1 - Math.sqrt(1 - p[0])) / 2); // el mismo canal, escrito como cambio de fase
         else add({ BF: 'nx', PF: 'nz', DEP: 'dep', AD: 'ad' }[n], q, [], p[0]);
       });
-      ax.forEach(q => add('h', q));
+      ax.forEach(q => back(q, G[col[q].g].ax));
     });
     if (circ.cols.some(col => col.some(g => g && g.p && g.p.some(root.MQ.usesT)))) warn.add(tr`Parameters that depend on t are exported with their current value.`);
     return { n: circ.n, ops: out, warn };
@@ -96,7 +123,7 @@
     return res.filter(Boolean);
   }
   // lista de operaciones → circuito del editor, lo más compacto posible
-  const CELL = { h: 'H', x: 'X', y: 'Y', z: 'Z', s: 'S', sdg: 'Sdg', t: 'T', tdg: 'Tdg', sx: 'SX', p: 'P', rx: 'RX', ry: 'RY', rz: 'RZ', swap: 'SWAP' };
+  const CELL = { id: 'I', h: 'H', x: 'X', y: 'Y', z: 'Z', s: 'S', sdg: 'Sdg', t: 'T', tdg: 'Tdg', sx: 'SX', p: 'P', rx: 'RX', ry: 'RY', rz: 'RZ', swap: 'SWAP' };
   function toCols(ops, n) {
     const cols = [], free = Array(n).fill(0);
     for (const o of ops) {
@@ -109,7 +136,7 @@
   }
   // interior de la columna k: nivel 'ctl' (puertas controladas) o 'cx' (un qubit + CNOT)
   function inside(circ, k, q, level, t) {
-    const col = circ.cols[k], whole = col.some(g => g && (G[g.g].ctl)) || col[q].g === 'SWAP', keep = col.map((g, r) => g && (whole ? !G[g.g].disp : r === q) ? g : null);
+    const col = circ.cols[k], whole = col.some(g => g && (G[g.g].ctl)) || G[col[q].g].two || col.some(g => g && G[g.g].input), keep = col.map((g, r) => g && (whole ? !G[g.g].disp : r === q) ? g : null);
     const L = lower({ n: circ.n, cols: [keep] }, t || 0), ops = level === 'cx' ? basic(L) : L.ops, used = ops.flatMap(o => [...o.c.map(x => x[0]), ...o.t]);
     const depth = Array(circ.n).fill(0); ops.forEach(o => { const a = [...o.c.map(x => x[0]), ...o.t], d = Math.max(...a.map(r => depth[r])) + 1; a.forEach(r => depth[r] = d); });
     return { cols: toCols(ops, circ.n), rest: col.map((g, r) => keep[r] ? null : g), whole, gates: ops.length, multi: ops.filter(o => o.c.length + o.t.length > 1).length, depth: Math.max(0, ...depth), lo: used.length ? Math.min(...used) : q, hi: used.length ? Math.max(...used) : q };
@@ -160,7 +187,7 @@
   };
   F.cirq = L => {
     skipPost(L, 'Cirq'); let m = 0;
-    const N = { h: 'cirq.H', x: 'cirq.X', y: 'cirq.Y', z: 'cirq.Z', s: 'cirq.S', sdg: '(cirq.S**-1)', t: 'cirq.T', tdg: '(cirq.T**-1)', sx: '(cirq.X**0.5)', swap: 'cirq.SWAP' }, half = a => String(+(a / PI).toPrecision(14));
+    const N = { id: 'cirq.I', h: 'cirq.H', x: 'cirq.X', y: 'cirq.Y', z: 'cirq.Z', s: 'cirq.S', sdg: '(cirq.S**-1)', t: 'cirq.T', tdg: '(cirq.T**-1)', sx: '(cirq.X**0.5)', swap: 'cirq.SWAP' }, half = a => String(+(a / PI).toPrecision(14));
     const body = L.ops.map(o => {
       const t = o.t.map(q => `q[${q}]`).join(', '); if (o.g === 'measure') return `    cirq.measure(${t}, key="m${o.t[0]}_${m++}"),`; if (o.g === 'reset') return `    cirq.reset(${t}),`; if (o.g === 'post') return '    ' + note(o, '#');
       if (NOISE[o.g]) return `    cirq.${{ nx: 'bit_flip', nz: 'phase_flip', dep: 'depolarize', ad: 'amplitude_damp' }[o.g]}(${prob(o.a)})(${t}),`;
@@ -170,7 +197,7 @@
     return ['# pip install cirq', 'from math import pi', 'import cirq', '', `q = cirq.LineQubit.range(${L.n})`, '# In Cirq q[0] is the most significant bit; in SyndromeLab it is the least significant.', 'circuit = cirq.Circuit([', ...body, '])', '', 'print(circuit)'].join('\n');
   };
   F.pennylane = L => {
-    const N = { h: 'Hadamard', x: 'PauliX', y: 'PauliY', z: 'PauliZ', s: 'S', t: 'T', sx: 'SX', p: 'PhaseShift', rx: 'RX', ry: 'RY', rz: 'RZ', swap: 'SWAP' }, noisy = L.ops.some(o => NOISE[o.g]);
+    const N = { id: 'Identity', h: 'Hadamard', x: 'PauliX', y: 'PauliY', z: 'PauliZ', s: 'S', t: 'T', sx: 'SX', p: 'PhaseShift', rx: 'RX', ry: 'RY', rz: 'RZ', swap: 'SWAP' }, noisy = L.ops.some(o => NOISE[o.g]);
     const body = L.ops.map(o => {
       const w = o.t.length > 1 ? `[${o.t.join(', ')}]` : o.t[0]; if (o.g === 'measure') return `    qml.measure(${w})`; if (o.g === 'reset') return `    qml.measure(${w}, reset=True)`; if (o.g === 'post') return `    qml.measure(${w}, postselect=${o.a})`;
       if (NOISE[o.g]) return `    qml.${{ nx: 'BitFlip', nz: 'PhaseFlip', dep: 'DepolarizingChannel', ad: 'AmplitudeDamping' }[o.g]}(${prob(o.a)}, wires=${w})`;
@@ -181,7 +208,7 @@
   };
   F.braket = L => {
     skipPost(L, 'Braket'); if (L.ops.some(o => o.g === 'reset')) throw new Error(tr`The Amazon Braket SDK cannot reset qubits mid-circuit. Use OpenQASM 3 or Qiskit`);
-    const N = { sdg: 'si', tdg: 'ti', sx: 'v', p: 'phaseshift' }, end = [], diag = /^(z|s|sdg|t|tdg|p|rz|nz|measure)$/;
+    const N = { id: 'i', sdg: 'si', tdg: 'ti', sx: 'v', p: 'phaseshift' }, end = [], diag = /^(id|z|s|sdg|t|tdg|p|rz|nz|measure)$/;
     // Se usan cnot, cz, ccnot…: con «control=» el SDK puede reordenar puertas que tocan el qubit de control.
     const ops = elementary(L).flatMap(o => o.g === 'h' && o.c.length ? [{ g: 'ry', t: o.t, c: [], a: -PI / 4 }, { g: 'z', t: o.t, c: o.c }, { g: 'ry', t: o.t, c: [], a: PI / 4 }] : [o]), C1 = { x: 'cnot', y: 'cy', z: 'cz', p: 'cphaseshift' };
     const body = ops.map((o, i) => {
@@ -194,7 +221,7 @@
   };
   const viaX = (o, x, line) => { const neg = o.c.filter(y => !y[1]).map(y => x(y[0])); return [...neg, line, ...neg]; };
   F.qsharp = L => {
-    skipNoise(L, 'Q#'); skipPost(L, 'Q#'); const N = { h: 'H', x: 'X', y: 'Y', z: 'Z', s: 'S', t: 'T', swap: 'SWAP' };
+    skipNoise(L, 'Q#'); skipPost(L, 'Q#'); const N = { id: 'I', h: 'H', x: 'X', y: 'Y', z: 'Z', s: 'S', t: 'T', swap: 'SWAP' };
     const body = L.ops.flatMap(o => {
       const t = o.t.map(q => `q[${q}]`).join(', '); if (o.g === 'measure') return `    let _ = M(${t});`; if (o.g === 'reset') return `    Reset(${t});`; if (NOISE[o.g] || o.g === 'post') return '    ' + note(o, '//');
       if (o.g === 'sx') return ['H', 'S', 'H'].map(g => `    ${g}(${t});`); let g = o.g, a = o.a, f = N[g]; if (g === 'sdg' || g === 'tdg') f = 'Adjoint ' + g[0].toUpperCase();
@@ -207,14 +234,14 @@
     skipPost(L, 'CUDA-Q'); skipNoise(L, 'CUDA-Q'); const mid = L.ops.some(o => o.g === 'measure' || o.g === 'reset');
     const body = L.ops.flatMap(o => {
       const t = o.t.map(q => `q[${q}]`).join(', '); if (o.g === 'measure') return `    mz(${t})`; if (o.g === 'reset') return `    reset(${t})`; if (NOISE[o.g] || o.g === 'post') return '    ' + note(o, '#');
-      if (o.g === 'sx') return ['h', 's', 'h'].map(g => `    ${g}(${t})`); let g = o.g, a = o.a; if (g === 'sdg' || g === 'tdg') { a = g === 'sdg' ? -PI / 2 : -PI / 4; g = 'p'; } if (g === 'p') g = 'r1';
+      if (o.g === 'id') return []; if (o.g === 'sx') return ['h', 's', 'h'].map(g => `    ${g}(${t})`); let g = o.g, a = o.a; if (g === 'sdg' || g === 'tdg') { a = g === 'sdg' ? -PI / 2 : -PI / 4; g = 'p'; } if (g === 'p') g = 'r1';
       const A = a != null ? num(a, 'np.pi') + ', ' : ''; if (!o.c.length) return `    ${g}(${A}${t})`; return viaX(o, q => `    x(q[${q}])`, `    ${g}.ctrl(${A}${qs(o.c)}, ${t})`);
     });
     return ['# pip install cudaq', 'import numpy as np', 'import cudaq', '', '@cudaq.kernel', mid ? 'def circuit() -> list[bool]:' : 'def circuit():', `    q = cudaq.qvector(${L.n})`, ...body, ...(mid ? ['    return cudaq.to_bools(mz(q))', '', '# run keeps mid-circuit measurements; sample ignores them', 'print(cudaq.run(circuit, shots_count=1000)[:10])'] : ['', 'print(cudaq.sample(circuit, shots_count=1000))'])].join('\n');
   };
   F.stim = L => {
     skipPost(L, 'Stim'); const nope = w => { throw new Error(tr`Stim only simulates Clifford circuits, and this one uses ${w}`); };
-    const N = { h: 'H', x: 'X', y: 'Y', z: 'Z', s: 'S', sdg: 'S_DAG', sx: 'SQRT_X', swap: 'SWAP' }, R = { rx: ['SQRT_X', 'X', 'SQRT_X_DAG'], ry: ['SQRT_Y', 'Y', 'SQRT_Y_DAG'], rz: ['S', 'Z', 'S_DAG'], p: ['S', 'Z', 'S_DAG'] };
+    const N = { id: 'I', h: 'H', x: 'X', y: 'Y', z: 'Z', s: 'S', sdg: 'S_DAG', sx: 'SQRT_X', swap: 'SWAP' }, R = { rx: ['SQRT_X', 'X', 'SQRT_X_DAG'], ry: ['SQRT_Y', 'Y', 'SQRT_Y_DAG'], rz: ['S', 'Z', 'S_DAG'], p: ['S', 'Z', 'S_DAG'] };
     const quarter = a => { const k = a / (PI / 2), r = Math.round(k); if (Math.abs(k - r) > 1e-9) nope(tr`angles that are not multiples of 90°`); return ((r % 4) + 4) % 4; };
     return L.ops.flatMap(o => {
       const t = o.t.join(' '); if (o.g === 'measure') return `M ${t}`; if (o.g === 'reset') return `R ${t}`; if (o.g === 'post') return note(o, '#'); if (o.g === 'ad') nope(tr`amplitude damping`);

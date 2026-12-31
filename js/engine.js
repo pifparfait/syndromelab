@@ -68,23 +68,60 @@
     XP: { l: 'Xᵏ', d: 'Power of X; use t to animate it', ps: ['k'], def: ['t'], m: k => powM('X', k) },
     YP: { l: 'Yᵏ', d: 'Power of Y; use t to animate it', ps: ['k'], def: ['t'], m: k => powM('Y', k) },
     ZP: { l: 'Zᵏ', d: 'Power of Z; use t to animate it', ps: ['k'], def: ['t'], m: k => powM('Z', k), diag: 1 },
-    SWAP: { l: '×', d: 'Swap: put two in the same column' },
+    I: { l: 'I', d: 'Identity: does nothing for one step', m: () => [c(1), c(0), c(0), c(1)], diag: 1 },
+    SWAP: { l: '×', d: 'Swap: put two in the same column', two: 1 },
+    // Puertas simétricas de dos qubits: dos celdas iguales en la columna. pair(θ) = [e0, e1, o0, o1]:
+    // e mezcla |00⟩ y |11⟩, o mezcla |01⟩ y |10⟩ (diagonal, fuera de la diagonal).
+    RXX: { l: 'Rxx', d: 'XX interaction: joint rotation of two qubits', two: 1, ps: ['θ'], def: ['pi/2'], pair: a => { const C = c(Math.cos(a / 2)), s = c(0, -Math.sin(a / 2)); return [C, s, C, s]; } },
+    RYY: { l: 'Ryy', d: 'YY interaction: joint rotation of two qubits', two: 1, ps: ['θ'], def: ['pi/2'], pair: a => { const C = c(Math.cos(a / 2)), s = Math.sin(a / 2); return [C, c(0, s), C, c(0, -s)]; } },
+    RZZ: { l: 'Rzz', d: 'ZZ interaction: phase that depends on whether two qubits agree', two: 1, ps: ['θ'], def: ['pi/2'], diag: 1, pair: a => [e(-a / 2), c(0), e(a / 2), c(0)] },
+    ISWAP: { l: 'iSWAP', d: 'Swaps two qubits and adds a phase i', two: 1, pair: () => [c(1), c(0), c(0), c(0, 1)] },
+    ISWAPdg: { l: 'iSWAP†', d: 'Inverse of iSWAP', two: 1, pair: () => [c(1), c(0), c(0), c(0, -1)] },
+    SQSW: { l: '√SWAP', d: 'Half a swap: entangles two qubits', two: 1, pair: () => [c(1), c(0), c(.5, .5), c(.5, -.5)] },
+    SQSWdg: { l: '√SWAP†', d: 'Inverse of √SWAP', two: 1, pair: () => [c(1), c(0), c(.5, -.5), c(.5, .5)] },
     c1: { l: '●', d: 'Control: acts if the qubit is |1⟩', ctl: 1, val: 1 },
     c0: { l: '○', d: 'Anticontrol: acts if it is |0⟩', ctl: 1, val: 0 },
     cp: { l: '⊕', d: 'X control: acts if it is |−⟩', ctl: 1, val: 1, ax: 'X' },
     cm: { l: '⊖', d: 'X control: acts if it is |+⟩', ctl: 1, val: 0, ax: 'X' },
+    cyp: { l: '⊗', d: 'Y control: acts if it is |−i⟩', ctl: 1, val: 1, ax: 'Y' },
+    cym: { l: '⊘', d: 'Y control: acts if it is |i⟩', ctl: 1, val: 0, ax: 'Y' },
+    GP: { l: 'eⁱᵠ', d: 'Global phase: only matters with a control', ps: ['φ'], def: ['pi/2'], m: a => [e(a), c(0), c(0), e(a)], diag: 1 },
     QFT: { l: 'QFT', d: 'Quantum Fourier transform', span: 3 },
     IQFT: { l: 'QFT†', d: 'Inverse Fourier transform', span: 3 },
     ADD: { l: '+k', d: 'Adds k to the register (mod 2ⁿ)', span: 3, ps: ['k'], def: ['1'] },
     MULM: { l: '×k mod N', d: 'Multiplies by k modulo N', span: 4, ps: ['k', 'N'], def: ['2', '15'] },
+    GRAD: { l: 'Grad', d: 'Phase gradient: turns value v by k·v/2ⁿ of a circle', span: 3, ps: ['k'], def: ['1'] },
+    REV: { l: 'Rev', d: 'Reverses the order of the qubits', span: 3 },
+    ROTL: { l: '≪', d: 'Rotates the bits one place up', span: 3 },
+    ROTR: { l: '≫', d: 'Rotates the bits one place down', span: 3 },
+    INA: { l: 'A', d: 'Input A: the number that other gates in the column read', span: 2, input: 1 },
+    INB: { l: 'B', d: 'Input B: the number that other gates in the column read', span: 2, input: 1 },
+    ADDA: { l: '+A', d: 'Adds input A (mod 2ⁿ)', span: 2, need: 'A', sg: 1 },
+    SUBA: { l: '−A', d: 'Subtracts input A (mod 2ⁿ)', span: 2, need: 'A', sg: -1 },
+    MAC: { l: '+AB', d: 'Adds the product of inputs A and B (mod 2ⁿ)', span: 3, need: 'AB', sg: 1 },
+    MSC: { l: '−AB', d: 'Subtracts the product of inputs A and B (mod 2ⁿ)', span: 3, need: 'AB', sg: -1 },
+    // Comparaciones: invierten el qubit si se cumple la condición entre las entradas A y B
+    LT: { l: 'A<B', d: 'Flips the qubit if A < B', cmp: (a, b) => a < b }, GT: { l: 'A>B', d: 'Flips the qubit if A > B', cmp: (a, b) => a > b },
+    LE: { l: 'A≤B', d: 'Flips the qubit if A ≤ B', cmp: (a, b) => a <= b }, GE: { l: 'A≥B', d: 'Flips the qubit if A ≥ B', cmp: (a, b) => a >= b },
+    EQ: { l: 'A=B', d: 'Flips the qubit if A = B', cmp: (a, b) => a === b }, NE: { l: 'A≠B', d: 'Flips the qubit if A ≠ B', cmp: (a, b) => a !== b },
     M: { l: 'M', d: 'Measurement in the Z basis', nu: 1 },
     R0: { l: '|0⟩', d: 'Resets the qubit to |0⟩', nu: 1 },
     PS0: { l: '⟨0|', d: 'Postselection: keeps only |0⟩', nu: 1 },
     PS1: { l: '⟨1|', d: 'Postselection: keeps only |1⟩', nu: 1 },
+    MX: { l: 'Mx', d: 'Measurement in the X basis', nu: 1, ax: 'X', mix: 1 },
+    MY: { l: 'My', d: 'Measurement in the Y basis', nu: 1, ax: 'Y', mix: 1 },
+    PSP: { l: '⟨+|', d: 'Postselection: keeps only |+⟩', nu: 1, ax: 'X', post: 0, mix: 1 },
+    PSM: { l: '⟨−|', d: 'Postselection: keeps only |−⟩', nu: 1, ax: 'X', post: 1, mix: 1 },
+    PSI: { l: '⟨i|', d: 'Postselection: keeps only |i⟩', nu: 1, ax: 'Y', post: 0, mix: 1 },
+    PSJ: { l: '⟨−i|', d: 'Postselection: keeps only |−i⟩', nu: 1, ax: 'Y', post: 1, mix: 1 },
+    PZZ: { l: 'ZZ?', d: 'Z parity: measures only whether the number of ones is even or odd', nu: 1, many: 1, ax: 'Z' },
+    PXX: { l: 'XX?', d: 'X parity: measures the product of X without measuring each qubit', nu: 1, many: 1, ax: 'X', mix: 1 },
     BF: { l: 'X noise', d: 'Bit-flip channel', nu: 1, ps: ['p'], def: ['0.1'] },
     PF: { l: 'Z noise', d: 'Phase-flip channel', nu: 1, ps: ['p'], def: ['0.1'] },
     DEP: { l: 'Depol.', d: 'Depolarizing channel', nu: 1, ps: ['p'], def: ['0.1'] },
     AD: { l: 'Damping', d: 'Amplitude damping (T1)', nu: 1, ps: ['γ'], def: ['0.2'] },
+    YF: { l: 'Y noise', d: 'Bit-and-phase-flip channel', nu: 1, ps: ['p'], def: ['0.1'] },
+    PD: { l: 'Dephasing', d: 'Phase damping (T2): loses phase, not energy', nu: 1, ps: ['λ'], def: ['0.2'] },
     DB: { l: 'Bloch', d: 'Shows the Bloch sphere here', disp: 1 },
     DP: { l: '%', d: 'Shows P(1) here', disp: 1 },
   };
@@ -113,6 +150,11 @@
       const j = i ^ A ^ B; let x = re[i]; re[i] = re[j]; re[j] = x; x = im[i]; im[i] = im[j]; im[j] = x;
     }
   }
+  function pair2(st, n, a, b, [e0, e1, o0, o1], cm, cv) {
+    const { re, im } = st, N = 1 << n, A = 1 << a, B = 1 << b;
+    const mix = (i, j, [ar, ai], [br, bi]) => { const x = re[i], X = im[i], y = re[j], Y = im[j]; re[i] = ar * x - ai * X + br * y - bi * Y; im[i] = ar * X + ai * x + br * Y + bi * y; re[j] = ar * y - ai * Y + br * x - bi * X; im[j] = ar * Y + ai * y + br * X + bi * x; };
+    for (let i = 0; i < N; i++) if (!(i & A) && !(i & B) && (i & cm) === cv) { mix(i, i | A | B, e0, e1); mix(i | A, i | B, o0, o1); }
+  }
   function permute(st, n, q, s, f, cm, cv) { // |v⟩ → |f(v)⟩ en el registro q..q+s-1
     const N = 1 << n, mask = ((1 << s) - 1) << q, tab = new Int32Array(1 << s);
     for (let v = 0; v < tab.length; v++) tab[v] = f(v) << q;
@@ -127,6 +169,13 @@
     for (let j = 0; j < s >> 1; j++) o.push(['s', q + j, q + s - 1 - j]);
     return inv ? o.reverse().map(x => x[0] === 'p' ? ['p', x[1], x[2], -x[3]] : x) : o;
   }
+  // registro → lista de operaciones, la misma para simular y para exportar
+  const regOps = (id, q, s, p) => {
+    if (id === 'QFT' || id === 'IQFT') return qftOps(q, s, id === 'IQFT');
+    if (id === 'GRAD') return Array.from({ length: s }, (_, j) => ['z', q + j, 2 * PI * p[0] * (1 << j) / (1 << s)]);
+    if (id === 'REV') return Array.from({ length: s >> 1 }, (_, j) => ['s', q + j, q + s - 1 - j]);
+    const r = Array.from({ length: s - 1 }, (_, j) => ['s', q + s - 1 - j, q + s - 2 - j]); return id === 'ROTL' ? r : r.reverse();
+  };
   const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
   const norm2 = st => { let s = 0; const { re, im } = st; for (let i = 0; i < re.length; i++) s += re[i] * re[i] + im[i] * im[i]; return s; };
   const clone = st => ({ re: st.re.slice(), im: st.im.slice() });
@@ -134,12 +183,13 @@
   // ---------- validación de una columna ----------
   function columnInfo(col, t) {
     const info = { ctl: [], bad: {}, ps: {} };
-    const sw = [];
+    const sw = [], two = {}, par = {}; info.in = {};
     col.forEach((g, q) => {
       if (!g) return;
       const d = G[g.g];
       if (d.ctl) info.ctl.push(q);
-      if (g.g === 'SWAP') sw.push(q);
+      if (g.g === 'SWAP') sw.push(q); else if (d.pair) (two[g.g] = two[g.g] || []).push(q); else if (d.many) (par[g.g] = par[g.g] || []).push(q);
+      if (d.input) { if (info.in[d.l]) info.bad[q] = tr`Only one input ${d.l} per column`; else info.in[d.l] = [q, g.s]; }
       if (d.ps) {
         try {
           const v = info.ps[q] = g.p.map(x => evalExpr(x, t));
@@ -155,6 +205,10 @@
       }
     });
     if (sw.length && sw.length !== 2) sw.forEach(q => info.bad[q] = tr`A swap needs exactly two × in the column`);
+    info.pairs = []; // [puerta, a, b]
+    for (const k in two) if (two[k].length === 2) info.pairs.push([k, ...two[k]]); else two[k].forEach(q => info.bad[q] = tr`${G[k].l} needs exactly two cells in the column`);
+    info.par = []; for (const k in par) if (par[k].length > 1) info.par.push([k, par[k]]); else info.bad[par[k][0]] = tr`Parity needs at least two cells in the column`;
+    col.forEach((g, q) => { const w = g && (G[g.g].need || (G[g.g].cmp ? 'AB' : '')); if (w) for (const x of w) if (!info.in[x]) info.bad[q] = tr`This gate needs an input ${x} in the same column`; });
     if (info.ctl.length) col.forEach((g, q) => { if (g && G[g.g].nu) info.bad[q] = tr`This operation cannot be controlled`; });
     info.sw = sw;
     return info;
@@ -169,7 +223,7 @@
         const d = G[g.g];
         if (q < r || q >= r + span(g)) continue;
         if (d.span) return false;
-        if (d.disp || d.diag || g.g === 'M' || g.g === 'PS0' || g.g === 'PS1' || g.g === 'BF' || g.g === 'PF' || (d.ctl && !d.ax) || (d.perm && !ctl)) continue;
+        if (d.disp || d.diag || g.g === 'M' || g.g === 'PS0' || g.g === 'PS1' || g.g === 'BF' || g.g === 'PF' || g.g === 'YF' || g.g === 'PD' || (d.ctl && !d.ax) || (d.perm && !ctl)) continue;
         return false;
       }
     }
@@ -271,9 +325,10 @@
     const wires = [], bad = {}, perCol = n <= 14 && end * n * N < 6e7;
     const meas = new Array(n).fill(false), measAt = [];
     const all = f => br.forEach(f);
-    const branch = (q, ks) => {
+    const branch = (q, ks) => branchF(ks.map(k => z => apply1(z, n, q, k, 0, 0)));
+    const branchF = ks => {
       const out = [];
-      for (const s of br) ks.forEach((k, i) => { const z = i === ks.length - 1 ? s : clone(s); apply1(z, n, q, k, 0, 0); if (norm2(z) > 1e-13) out.push(z); });
+      for (const s of br) ks.forEach((k, i) => { const z = i === ks.length - 1 ? s : clone(s); k(z); if (norm2(z) > 1e-13) out.push(z); });
       br = out.length > 1 ? dedupe(out) : out;
       if (br.length > maxB && n <= 7) br = compress(br);
       if (br.length > maxB) { br = resample(br, maxB, rnd); sampled = true; }
@@ -289,38 +344,52 @@
       if (!dead) {
         let cm = 0, cv = 0; const ax = [];
         for (const q of info.ctl) { const d = G[col[q].g]; cm |= 1 << q; if (d.val) cv |= 1 << q; if (d.ax) ax.push(q); }
-        const H = G.H.m();
-        ax.forEach(q => all(s => apply1(s, n, q, H, 0, 0)));
+        const H = G.H.m(), S = G.S.m(), Sd = G.Sdg.m(), into = (s, q, x) => { if (x === 'Y') apply1(s, n, q, Sd, 0, 0); if (x !== 'Z') apply1(s, n, q, H, 0, 0); }, back = (s, q, x) => { if (x !== 'Z') apply1(s, n, q, H, 0, 0); if (x === 'Y') apply1(s, n, q, S, 0, 0); };
+        ax.forEach(q => all(s => into(s, q, G[col[q].g].ax)));
         if (info.sw.length === 2) { all(s => swap(s, n, info.sw[0], info.sw[1], cm, cv)); }
+        for (const [id, a, b] of info.pairs) if (!info.bad[a] && !info.bad[b]) { const m = G[id].pair(...(info.ps[a] || [])); all(s => pair2(s, n, a, b, m, cm, cv)); }
+        for (const [id, qs] of info.par) if (!qs.some(q => info.bad[q])) {
+          const x = G[id].ax, mk_ = qs.reduce((a, q) => a | 1 << q, 0), odd = i => { let v = i & mk_, r = 0; while (v) { v &= v - 1; r ^= 1; } return r; };
+          branchF([0, 1].map(want => z => { qs.forEach(q => into(z, q, x)); for (let i = 0; i < N; i++) if (odd(i) !== want) z.re[i] = z.im[i] = 0; qs.forEach(q => back(z, q, x)); }));
+        }
+        const IN = x => i => i >>> info.in[x][0] & (1 << info.in[x][1]) - 1;
         for (let q = 0; q < n; q++) {
           const g = col[q]; if (!g || info.bad[q]) continue;
           const d = G[g.g], p = info.ps[q] || [];
           if (d.m) { const m = d.m(...p); all(s => apply1(s, n, q, m, cm, cv)); }
-          else if (g.g === 'QFT' || g.g === 'IQFT') for (const o of qftOps(q, g.s, g.g === 'IQFT')) {
+          else if (/^(I?QFT|GRAD|REV|ROT[LR])$/.test(g.g)) for (const o of regOps(g.g, q, g.s, p)) {
             if (o[0] === 'h') all(s => apply1(s, n, o[1], H, cm, cv));
+            else if (o[0] === 'z') { const m = G.P.m(o[2]); all(s => apply1(s, n, o[1], m, cm, cv)); }
             else if (o[0] === 'p') { const m = G.P.m(o[3]); all(s => apply1(s, n, o[2], m, cm | 1 << o[1], cv | 1 << o[1])); }
             else all(s => swap(s, n, o[1], o[2], cm, cv));
           }
           else if (g.g === 'ADD') { const D = 1 << g.s, a = ((p[0] % D) + D) % D; all(s => permute(s, n, q, g.s, v => (v + a) % D, cm, cv)); }
           else if (g.g === 'MULM') all(s => permute(s, n, q, g.s, v => v < p[1] ? v * p[0] % p[1] : v, cm, cv));
+          else if (d.need || d.cmp) { // aritmética entre registros: |A,B,v⟩ → |A,B,f(v)⟩
+            const A = IN('A'), B = d.need === 'A' ? () => 1 : IN('B'), D = 1 << span(g), mask = D - 1 << q;
+            all(s => { const re = new Float64Array(N), im = new Float64Array(N); for (let i = 0; i < N; i++) { let j = i; if ((i & cm) === cv) { const v = (i & mask) >>> q, w = d.cmp ? v ^ +d.cmp(A(i), B(i)) : (((v + d.sg * A(i) * B(i)) % D) + D) % D; j = i & ~mask | w << q; } re[j] = s.re[i]; im[j] = s.im[i]; } s.re = re; s.im = im; });
+          }
+          else if (g.g === 'MX' || g.g === 'MY') { const P = G[d.ax].m(), pr = k => P.map((z, i) => [((i === 0 || i === 3 ? 1 : 0) + k * z[0]) / 2, k * z[1] / 2]); branch(q, [pr(1), pr(-1)]); }
           else if (g.g === 'M') { meas[q] = true; if (deferrable(cols, k, q, end)) deph |= 1 << q; else branch(q, [P0, P1]); }
           else if (g.g === 'R0') { branch(q, [P0, [c(0), c(1), c(0), c(0)]]); meas[q] = false; }
-          else if (g.g === 'PS0' || g.g === 'PS1') {
-            const b0 = br.reduce((a, s) => a + norm2(s), 0), P = g.g === 'PS0' ? P0 : P1;
-            all(s => apply1(s, n, q, P, 0, 0)); br = br.filter(s => norm2(s) > 1e-13);
+          else if (g.g === 'PS0' || g.g === 'PS1' || d.post != null) {
+            const b0 = br.reduce((a, s) => a + norm2(s), 0), P = g.g === 'PS0' || d.post === 0 ? P0 : P1, x = d.ax || 'Z';
+            all(s => { into(s, q, x); apply1(s, n, q, P, 0, 0); back(s, q, x); }); br = br.filter(s => norm2(s) > 1e-13);
             const w = br.reduce((a, s) => a + norm2(s), 0); keep *= w / b0;
             if (w < 1e-12) { dead = true; keep = 0; bad[k + ',' + q] = tr`This outcome never happens`; break; }
             const f = 1 / Math.sqrt(w); all(s => { for (let i = 0; i < N; i++) { s.re[i] *= f; s.im[i] *= f; } });
           }
           else if (g.g === 'BF') branch(q, [sc(Math.sqrt(1 - p[0]), I2), sc(Math.sqrt(p[0]), G.X.m())]);
           else if (g.g === 'PF') branch(q, [sc(Math.sqrt(1 - p[0]), I2), sc(Math.sqrt(p[0]), G.Z.m())]);
+          else if (g.g === 'YF') branch(q, [sc(Math.sqrt(1 - p[0]), I2), sc(Math.sqrt(p[0]), G.Y.m())]);
+          else if (g.g === 'PD') branch(q, [[c(1), c(0), c(0), c(Math.sqrt(1 - p[0]))], [c(0), c(0), c(0), c(Math.sqrt(p[0]))]]);
           else if (g.g === 'DEP') { const r = Math.sqrt(p[0] / 3); branch(q, [sc(Math.sqrt(1 - p[0]), I2), sc(r, G.X.m()), sc(r, G.Y.m()), sc(r, G.Z.m())]); }
           else if (g.g === 'AD') branch(q, [[c(1), c(0), c(0), c(Math.sqrt(1 - p[0]))], [c(0), c(Math.sqrt(p[0])), c(0), c(0)]]);
         }
-        ax.forEach(q => all(s => apply1(s, n, q, H, 0, 0)));
+        ax.forEach(q => all(s => back(s, q, G[col[q].g].ax)));
       }
       // una puerta que mezcla deja de ser un bit clásico
-      col.forEach((g, r) => { if (!g) return; const d = G[g.g], ctl = info.ctl.length > 0; if (d.ctl ? d.ax : (d.m && !d.diag && !(d.perm && !ctl)) || d.span || g.g === 'SWAP' || g.g === 'AD' || g.g === 'DEP') for (let j = r; j < r + span(g); j++) meas[j] = false; });
+      col.forEach((g, r) => { if (!g) return; const d = G[g.g], ctl = info.ctl.length > 0; if (d.ctl ? d.ax : (d.m && !d.diag && !(d.perm && !ctl)) || (d.span && !d.input) || d.mix || d.cmp || (d.two && !d.diag) || g.g === 'AD' || g.g === 'DEP') for (let j = r; j < r + span(g); j++) meas[j] = false; });
       measAt.push(meas.slice());
       if (perCol) wires.push(dead ? wires[wires.length - 1] : snap());
     }
@@ -388,7 +457,7 @@
   function fromQasm(src) {
     const s = src.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, ''), regs = {}, place = []; let n = 0;
     const depth = []; // primera columna libre por qubit
-    const names = { h: 'H', x: 'X', y: 'Y', z: 'Z', s: 'S', sdg: 'Sdg', t: 'T', tdg: 'Tdg', sx: 'SX', sxdg: 'SXdg', rx: 'RX', ry: 'RY', rz: 'RZ', p: 'P', u1: 'P', phase: 'P', u: 'U', u3: 'U', swap: 'SWAP', id: '' };
+    const names = { h: 'H', x: 'X', y: 'Y', z: 'Z', s: 'S', sdg: 'Sdg', t: 'T', tdg: 'Tdg', sx: 'SX', sxdg: 'SXdg', rx: 'RX', ry: 'RY', rz: 'RZ', p: 'P', u1: 'P', phase: 'P', u: 'U', u3: 'U', swap: 'SWAP', id: 'I', rxx: 'RXX', ryy: 'RYY', rzz: 'RZZ', iswap: 'ISWAP' };
     const nctl = { cx: 1, cnot: 1, cy: 1, cz: 1, ch: 1, cs: 1, ct: 1, crx: 1, cry: 1, crz: 1, cp: 1, cu1: 1, ccx: 2, ccz: 2, cswap: 1 };
     const put = (qs, cells) => { // las puertas de varios qubits ocupan todo el rango de cables
       const lo = Math.min(...qs), hi = Math.max(...qs); let k = 0; for (let q = lo; q <= hi; q++) k = Math.max(k, depth[q] || 0);
@@ -409,11 +478,10 @@
       let nm = m[1].toLowerCase(), k = nctl[nm] || 0;
       if (k) { for (let i = 0; i < k; i++) ctl.push('c1'); nm = nm === 'cnot' ? 'x' : nm.slice(k); }
       if (!(nm in names)) throw new Error(tr`Unknown gate “${m[1]}”`);
-      if (!names[nm]) continue;
       const g = names[nm], ps = m[2] ? m[2].split(',').map(x => x.trim()) : null, qs = m[3].split(',').map(ref);
       if (G[g].ps && (!ps || ps.length !== G[g].ps.length)) throw new Error(tr`Missing parameters in “${m[1]}”`);
       if (ps) ps.forEach(x => evalExpr(x, 0));
-      const need = ctl.length + (g === 'SWAP' ? 2 : 1);
+      const need = ctl.length + (G[g].two ? 2 : 1);
       if (qs.length !== need) throw new Error(tr`“${m[1]}” needs ${need} qubits`);
       const L = Math.max(...qs.map(a => a.length));
       for (let i = 0; i < L; i++) {
@@ -442,6 +510,6 @@
   }
   function readJson(j) { try { return JSON.parse(j); } catch (er) { throw new Error(tr`The JSON is incomplete or malformed`); } }
 
-  const api = { G, evalExpr, usesT, qftOps, run, span, mk, columnInfo, toQuirk, toJson, parse, normalize, entropy1, MAXN };
+  const api = { G, evalExpr, usesT, qftOps, regOps, run, span, mk, columnInfo, toQuirk, toJson, parse, normalize, entropy1, MAXN };
   root.MQ = api; if (typeof module !== 'undefined') module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);
