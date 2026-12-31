@@ -79,7 +79,7 @@ function gateSvg(g, k, q, off, err) {
     const h = (s - 1) * RH + 40, L = lab(g).length, pr = g.g === 'ADD' ? '' : sub(g);
     b = `<rect class="b" x="${x - 21}" y="${y - 20}" width="42" height="${h}" rx="2"/>${g.g === 'M' ? '' : `<rect class="fb" x="${x - 21}" y="${y - 20}" width="5" height="${h}"/>`}`;
     if (s > 1 && L > 5) b += `<text transform="translate(${x + 5} ${y - 20 + h / 2})rotate(-90)" text-anchor="middle" font-size="15" font-weight="600">${t}</text>`;
-    else b += `<text x="${x + (g.g === 'M' ? 0 : 2)}" y="${y - 20 + h / 2 + (pr ? 0 : 6)}" text-anchor="middle" font-size="${L > 5 ? 11 : L > 3 ? 13 : 17}" font-weight="600"${L > 6 ? ' textLength="38" lengthAdjust="spacingAndGlyphs"' : ''}>${t}</text>`;
+    else b += `<text x="${x}" y="${y - 20 + h / 2 + (pr ? 0 : 6)}" text-anchor="middle" font-size="${L > 5 ? 11 : L > 3 ? 13 : 17}" font-weight="600"${L > 6 ? ' textLength="38" lengthAdjust="spacingAndGlyphs"' : ''}>${t}</text>`;
     if (pr) b += `<text x="${x}" y="${y - 20 + h / 2 + 14}" text-anchor="middle" font-size="11">${esc(pr.length > 7 ? pr.slice(0, 6) + '…' : pr)}</text>`;
   }
   return `<g class="gate ${FAM[g.g]}${d.nu && d.ps ? ' n' : ''}${d.disp ? ' d' : ''}${g.g === 'M' ? ' inv' : ''}${err ? ' badg' : ''}${off ? ' off' : ''}" data-k="${k}" data-q="${q}"><title>${esc(tr(d.d) + (err ? '. ' + err : ''))}</title><rect x="${x - 23}" y="${y - 23}" width="46" height="${(s - 1) * RH + 46}" fill="transparent"/>${b}</g>`;
