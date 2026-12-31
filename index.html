@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SyndromeLab</title>
+<meta name="description" content="Quantum circuit simulator in the browser, inspired by Quirk, with quantum error correction (QEC). Drag gates onto wires and see the state at once: formula at every step, amplitudes, Bloch spheres, noise and measurement. Editable OpenQASM code next to the circuit, histogram, and export to Qiskit, Cirq, Braket, Q#, CUDA-Q, PennyLane and Stim. An interactive map shows the proven best code of up to seven qubits for biased noise. The QEC section has surface, Steane, Shor and custom codes, a decode-it-yourself mode, rounds over time and threshold simulation. English, Spanish, French.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header>
+  <h1>SyndromeLab</h1>
+  <nav aria-label="Sections"><a href="#circuito">Circuit</a><a href="#qec">Error correction</a><a href="#codes">Optimal codes</a></nav>
+  <label id="langw"><span class="vh">Language</span><select id="lang"></select></label>
+</header>
+
+<main id="v-circuito">
+  <aside id="gpanel" class="card"><div class="phead"><button id="gtog" class="ib" aria-label="Hide or show the gates" title="Hide or show the gates" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Gates</h2></div><div id="palette" aria-label="Gates"></div></aside>
+  <div id="work">
+    <div id="bench">
+    <div id="mid">
+    <section id="cpanel" class="card" aria-label="Circuit">
+      <div class="phead"><h2>Circuit</h2><span class="grow"></span>
+        <label class="sel"><span class="vh">Examples</span><select id="examples"><option value="">Examples…</option></select></label>
+        <button id="undo" class="ib" aria-label="Undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4"/></svg></button><button id="redo" class="ib" aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5l4 4-4 4M20 9H10a5 5 0 0 0 0 10h4"/></svg></button>
+        <button id="clear" class="ib" aria-label="Clear" title="Clear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/></svg></button><button id="io">Import / export</button></div>
+      <div id="board"><div id="scroll" tabindex="0" aria-label="Editor. Arrow keys move, letters H X Y Z S T M place gates, Delete removes them."><svg id="circ"></svg></div><svg id="ends" aria-hidden="true"></svg></div>
+      <div class="bar" id="runbar"><span class="step" role="group" aria-label="Number of qubits"><button id="qless" class="ib" aria-label="Remove a qubit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><output id="qn"></output><button id="qmore" class="ib" aria-label="Add a qubit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button></span>
+        <button id="run" class="pri">Simulate</button><button id="back" class="ib" aria-label="Previous column" title="Previous column"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button id="fwd" class="ib" aria-label="Next column" title="Next column"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        <label class="vh" for="speed">Speed</label><select id="speed"><option value="1400">Slow</option><option value="700" selected>Normal</option><option value="250">Fast</option></select>
+        <span id="time" hidden><button id="play">Pause</button><label for="tt">t</label><input id="tt" type="range" min="0" max="1" step="0.005" value="0"></span>
+        <span id="simline" role="status">Runs the circuit column by column and measures at the end.</span></div>
+    </section>
+    <div id="insp" class="card"></div>
+    </div>
+    <section id="kpanel" class="card" aria-label="Code"><div class="phead"><button id="ktog" class="ib" aria-label="Hide or show the code" title="Hide or show the code" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><h2>Code</h2><span class="grow"></span><label class="sel"><span class="vh">Format</span><select id="kf"></select></label><button id="kcopy">Copy</button></div>
+      <div id="kbox"><pre id="kn" aria-hidden="true"></pre><div id="kin"><pre id="kh" aria-hidden="true"></pre><textarea id="kt" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Circuit code" wrap="off"></textarea></div></div><p class="note" id="knote" role="status"></p></section>
+    </div>
+    <section id="inner" class="card" hidden aria-label="Inside the block"><div class="phead"><h2>Inside</h2><button id="lv-ctl">Controlled gates</button><button id="lv-cx">One-qubit gates and CNOT</button><span class="note" id="innote"></span><button id="inrep">Replace in the circuit</button></div><div class="scroll" id="inscroll" tabindex="0" aria-label="Inner circuit"><svg id="insvg"></svg></div></section>
+    <section id="hpanel" class="card"><div class="phead"><h2>Histogram</h2><span class="note grow" id="shotnote"></span><label class="chk"><input type="checkbox" id="hfull">Scale to 100%</label><button id="shoot">Measure 1024 times</button></div><div id="hwrap"><div id="hax" aria-hidden="true"></div><div id="top" tabindex="0" aria-label="Probability of each outcome"></div></div></section>
+    <p id="stats" role="status"></p>
+    <section id="fcard" class="card" aria-label="State formula"><div class="phead"><h2>State formula</h2><span class="note grow" id="fnote"></span><button id="ftex">Copy LaTeX</button></div><div id="fnow"></div><ol id="flog" aria-label="Formula at each step"></ol></section>
+    <section class="panes">
+      <div class="card pane"><div class="phead"><h2>Amplitudes</h2></div><p class="note" id="ampnote"></p><canvas id="amp"></canvas><p class="read" id="ampread"></p></div>
+      <div class="card pane"><div class="phead"><h2>Correlation between qubits</h2></div><p class="note" id="minote"></p><svg id="mi"></svg></div>
+    </section>
+  </div>
+</main>
+
+<main id="v-qec" hidden>
+  <section class="lab">
+    <div class="card labpic"><div class="phead" id="modes" role="group" aria-label="Mode"><button id="m-free">Explore</button><button id="m-play">You decode</button><button id="m-time">Over time</button></div><div class="row" id="tbar" hidden><button id="trun" class="pri">Simulate</button><span id="tsteps" role="group" aria-label="Round"></span></div><div id="lattice"></div><p class="note" id="lathelp"></p></div>
+    <div class="labside">
+      <h2>Break the code and watch it heal</h2>
+      <div class="row"><label class="sel">Code<select id="lcode"></select></label><label class="sel" id="ldw">Distance<select id="ld"><option>3</option><option selected>5</option><option>7</option><option>9</option></select></label></div>
+      <div id="custom" hidden><label for="cust">Stabilizers, one per line</label><textarea id="cust" rows="6" spellcheck="false">XZZXI
+IXZZX
+XIXZZ
+ZXIXZ</textarea><button id="custgo">Use this code</button><p class="err" id="custerr" role="alert"></p></div>
+      <p id="linfo"></p>
+      <div id="verdict" role="status"></div>
+      <div class="row"><label for="lp" id="lpl">Noise per qubit <output id="lpv"></output></label><input id="lp" type="range" min="1" max="30" value="8"></div>
+      <div class="row"><button id="lcheck" class="pri" hidden>Check</button><button id="lrand">Roll noise</button><button id="lclear">Clear errors</button><button id="lopen">Open as circuit</button></div>
+      <div class="row"><label class="chk" id="lshoww"><input type="checkbox" id="lshow" checked>Show the correction</label><label class="sel" id="ldecw">Decoder<select id="ldec"><option value="mwpm">MWPM (matching)</option><option value="corr">Correlated MWPM</option><option value="uf">Union-Find</option></select></label></div>
+    </div>
+  </section>
+  <section class="exp">
+    <h2>Does a bigger code pay off?</h2>
+    <p class="lead">Each point simulates many noisy quantum memories, decodes them and counts how many lose their information. Below threshold, more distance means fewer failures.</p>
+    <div class="expgrid">
+      <form id="ef" class="card">
+        <label class="sel">Code<select id="ecode"><option value="surface">Rotated surface</option><option value="repetition">Repetition</option><option value="small">Small codes and yours (exact)</option></select></label>
+        <label class="sel" id="enw">Noise<select id="enoise"><option value="circuit">Full circuit</option><option value="pheno">Data and measurements</option><option value="depol">Data only, depolarizing</option><option value="flip">Data only, bit flip</option></select></label>
+        <label class="sel" id="edw">Decoder<select id="edec"><option value="mwpm">MWPM (matching)</option><option value="corr">Correlated MWPM (depolarizing only)</option><option value="uf">Union-Find</option></select></label>
+        <fieldset id="ecodes" hidden><legend>Codes</legend><label class="chk"><input type="checkbox" id="ec-five" value="five" checked>Five qubits</label><label class="chk"><input type="checkbox" id="ec-steane" value="steane" checked>Steane</label><label class="chk"><input type="checkbox" id="ec-shor" value="shor" checked>Shor</label><label class="chk" id="ownw" hidden><input type="checkbox" id="ec-custom" value="custom"><span id="ownn">Your code</span></label></fieldset>
+        <label class="sel" id="ebw" hidden>Noise type<select id="ebias"><option value="0.5">Depolarizing: X, Y and Z equally likely</option><option value="3">Z three times likelier than X and Y combined</option><option value="10">Z ten times likelier</option><option value="100">Z a hundred times likelier</option></select></label>
+        <label class="sel" id="esdw" hidden>Decoder<select id="esdec"><option value="both">Compare both</option><option value="ml">Optimal</option><option value="mw">Minimum weight</option></select></label>
+        <fieldset id="edist"><legend>Distances</legend></fieldset>
+        <div class="two"><label class="sel">Minimum p (%)<input id="emin" inputmode="decimal"></label><label class="sel">Maximum p (%)<input id="emax" inputmode="decimal"></label></div>
+        <label class="sel" id="eshw">Simulations per point<select id="eshots"><option value="2000">2,000</option><option value="10000" selected>10,000</option><option value="100000">100,000</option><option value="1000000">1,000,000</option></select></label>
+        <button class="pri" id="ego">Simulate</button>
+        <p class="err" id="eerr" role="alert"></p>
+        <p class="note" id="enote"></p>
+      </form>
+      <div class="card chart"><svg id="chart" role="img" aria-label="Logical error rate against physical error rate"></svg><p class="read" id="cread"></p><progress id="eprog" max="1" value="0" aria-label="Progress"></progress></div>
+    </div>
+    <div class="est">
+      <div class="card"><h3 id="thrh">Threshold</h3><p id="thr"></p></div>
+      <div class="card" id="needw"><h3>Size needed</h3><div class="two"><label class="sel">Physical error (%)<input id="np" value="0.1" inputmode="decimal"></label><label class="sel">Target logical error<input id="nt" value="1e-9"></label></div><p id="need"></p></div>
+      <div class="card" id="stimw"><h3>Continue in Stim</h3><p>The same noisy circuit, ready for Stim and PyMatching.</p><button id="stim">View Stim circuit</button></div>
+    </div>
+  </section>
+</main>
+
+<main id="v-opt" hidden>
+  <section class="lab">
+    <div class="card labpic"><div class="phead"><h2>Map of the best codes</h2></div><div id="omap" role="img" aria-label="Map of the best code for each physical error and bias. The two sliders move the marker."><canvas id="ocv" width="2048" height="2048"></canvas><svg id="osvg" aria-hidden="true"></svg></div><p class="note">Solid colour: proven unique optimum. Faded colour: proven within 1% of the optimum. Dashed lines: where the boundaries tend as errors become rare.</p></div>
+    <div class="labside">
+      <h2>Which small code protects best?</h2>
+      <p>In many devices Z errors are far more common than X errors. We compared every code that stores one qubit in up to seven, and proved which one is best. Click the map or move the sliders.</p>
+      <div class="row oslide"><label for="op">Physical error p</label><output id="opv" for="op"></output><input id="op" type="range" min="0" max="1000"></div>
+      <div class="row oslide"><label for="oe">Bias η</label><output id="oev" for="oe"></output><input id="oe" type="range" min="0" max="1000"></div>
+      <div id="ores" role="status"></div>
+      <div><table id="otab"></table><p id="ogain"></p></div>
+      <div><p><code id="ochk"></code></p><p class="note" id="odist"></p></div>
+      <div class="row"><button id="oopen" class="pri">Open in the lab</button><p class="note grow">The lab corrects with the fewest errors and ignores the bias. The rates here use the optimal decoder.</p></div>
+    </div>
+  </section>
+  <section class="exp">
+    <h2>What we found</h2>
+    <div class="est">
+      <div class="card"><h3>One code covers half the map</h3><p>Code A needs only checks on three and four qubits, no heavier than those of Steane. At five points we compared, the best code fails 1.9 to 35 times less often than the adapted Steane and cyclic codes.</p></div>
+      <div class="card"><h3>Distance can mislead</h3><p>With strong bias the winner can have distance 1. It leaves a rare X or Y error uncorrected and in exchange corrects more of the frequent Z errors.</p></div>
+      <div class="card"><h3>The boundaries follow a rule</h3><p>When errors are rare and the bias is strong, the best code depends only on ηp². It changes at 1/18, 1/6, 1/2, 1 and 2.</p></div>
+    </div>
+    <h2>The nine codes of the map</h2>
+    <div class="scroll" tabindex="0" role="region" aria-label="The nine codes of the map"><table id="olist"></table></div>
+    <h2>How far this goes</h2>
+    <p class="lead">The proof covers independent noise with X and Y equally likely, perfect measurements, errors from 0.1% to 10% and bias from 0.5 to 10,000. It includes all 91,911 seven-qubit codes, and every bound is rounded to the safe side. “Unique” means up to reordering the qubits and swapping X and Y. With noisy measurement circuits the gain drops to about 2.6 times at most, and in simulated cat qubits we found no clear advantage.</p>
+    <p class="note">Result by Parfait Atchade-Adelomou, “Certified optimal small quantum codes for biased noise” (manuscript, 2026).</p>
+  </section>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlgt"><h2 id="dlgt"></h2><label class="sel" id="dlgfw">Format<select id="dlgf"></select></label><div class="row" id="dlgtabs"></div><p class="note" id="dlgw" role="status"></p><textarea id="dlgx" rows="12" spellcheck="false" aria-labelledby="dlgt"></textarea><p class="err" id="dlge" role="alert"></p><div class="row"><button id="dlgload" class="pri">Load pasted circuit</button><button id="dlgcopy">Copy</button><button id="dlgclose">Close</button></div></dialog>
+<div id="ghost" hidden></div>
+
+<script src="js/i18n.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/qec.js"></script>
+<script src="js/export.js"></script>
+<script src="js/formula.js"></script>
+<script src="js/jobs.js"></script>
+<script src="js/app.js"></script>
+<script src="js/code.js"></script>
+<script src="js/qec-ui.js"></script>
+<script src="js/optimal.js"></script>
+<script src="js/optimal-ui.js"></script>
+</body>
+</html>
