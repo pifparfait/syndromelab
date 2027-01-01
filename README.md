@@ -5,7 +5,7 @@ A quantum circuit simulator that runs in the browser, with a laboratory for quan
 **Open it:** https://pifparfait.github.io/syndromelab/
 
 - **Circuit:** drag more than 70 gates onto the wires and see the state, its formula at every step, amplitudes, Bloch spheres, noise and measurement. The OpenQASM code can be edited next to the circuit, and exported to Qiskit, Cirq, Braket, Q#, CUDA-Q, PennyLane and Stim.
-- **Error correction:** surface, Steane, Shor and custom codes, a decode-it-yourself mode, repeated rounds and threshold simulation.
+- **Error correction:** surface, colour, bivariate bicycle (including the [[144,12,12]] gross code), tesseract, small and custom codes, a decode-it-yourself mode, repeated rounds and threshold simulation.
 - **Optimal codes:** a map of the best code of up to seven qubits for biased noise, with a proven guarantee.
 - **Guide:** [how to use each part](https://pifparfait.github.io/syndromelab/#guide), with examples that open with a click.
 

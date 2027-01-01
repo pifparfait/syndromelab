@@ -17,7 +17,7 @@
   }
   function buildCode(name, strs) {
     const n = strs[0].length;
-    if (n > 15) throw new Error(tr`Your own code can have 15 qubits at most`);
+    if (n > 16) throw new Error(tr`Your own code can have 16 qubits at most`);
     strs.forEach((s, i) => { if (!/^[IXYZ]+$/.test(s)) throw new Error(tr`Row ${i + 1} has letters other than I, X, Y, Z`); if (s.length !== n) throw new Error(tr`Row ${i + 1} is not as long as the first one`); });
     const st = strs.map(parsePauli);
     for (let i = 0; i < st.length; i++) for (let j = 0; j < i; j++) if (anti(st[i], st[j])) throw new Error(tr`Rows ${j + 1} and ${i + 1} do not commute, so they do not form a code`);
@@ -57,7 +57,8 @@
     five: ['Five qubits', ['XZZXI', 'IXZZX', 'XIXZZ', 'ZXIXZ'], 'The smallest code that corrects any one-qubit error.'],
     steane: ['Steane', ['XXXXIII', 'IXXIXXI', 'IIXXIXX', 'ZZZZIII', 'IZZIZZI', 'IIZZIZZ'], 'Distance-3 colour code: Clifford gates are transversal.'],
     shor: ['Shor', ['ZZIIIIIII', 'IZZIIIIII', 'IIIZZIIII', 'IIIIZZIII', 'IIIIIIZZI', 'IIIIIIIZZ', 'XXXXXXIII', 'IIIXXXXXX'], 'The first one (1995): phase repetition on top of bit repetition.'],
-    det4: ['4-qubit detection', ['XXXX', 'ZZZZ'], 'Distance 2: detects an error but cannot locate it. Stores two logical qubits.'],
+    det4: ['4-qubit detection', ['XXXX', 'ZZZZ'], 'Distance 2: detects an error but cannot locate it. Stores two logical qubits. It is the smallest of the iceberg codes that Quantinuum uses.'],
+    tess: ['Tesseract', [[...Array(16).keys()], ...[0, 1, 2, 3].map(b => [...Array(16).keys()].filter(v => v >> b & 1))].flatMap((q, _, a) => [q]).map(q => Array.from({ length: 16 }, (_, i) => q.includes(i) ? 'X' : 'I').join('')).flatMap((s, _, a) => s === a[0] ? a.concat(a.map(v => v.replace(/X/g, 'Z'))) : []), 'Six logical qubits in 16, used by Microsoft and Quantinuum on trapped ions. Corrects one error and detects two.'],
     rm15: ['Reed-Muller', RM15, 'Has a transversal T gate; used to distil magic states.'],
   };
 
@@ -85,7 +86,7 @@
   // =============== circuito de memoria con ruido (mismo modelo que los circuitos de Stim) ===============
   function memoryCircuit(code, rounds) {
     const ops = [], A = code.checks.map((_, i) => code.n + i), D = code.data.map((_, i) => i), xa = A.filter((_, i) => code.checks[i].t === 'X');
-    const L = code.kind === 'surface' ? 4 : 2; let m = 0; const last = [], dets = [];
+    const L = code.net ? code.checks[0].order.length : code.kind === 'surface' ? 4 : 2; let m = 0; const last = [], dets = [];
     const o = (n, t) => { if (t.length) ops.push([n, t]); };
     o('R', D.concat(A)); o('X_ERROR', D.concat(A));
     for (let r = 0; r < rounds; r++) {
@@ -100,7 +101,7 @@
     }
     o('X_ERROR', D); ops.push(['M', D, m]);
     code.checks.forEach((c, i) => { if (c.t === 'Z') dets.push({ t: 'Z', r: rounds, i, m: [last[i], ...c.q.map(q => m + q)] }); });
-    return { ops, dets, obs: code.LZ.map(q => m + q), nm: m + D.length };
+    return { ops, dets, obs: code.LZ.map(q => m + q), obsL: (code.LZs || [code.LZ]).map(l => l.map(q => m + q)), nm: m + D.length };
   }
   function toStim(code, rounds, p) {
     const C = memoryCircuit(code, rounds), out = [];
@@ -112,7 +113,7 @@
       if (m0 != null) { nxt = m0 + t.length; upTo(nxt); }
       if (n !== 'M' && n !== 'MR' && /CX|H/.test(n)) out.push('TICK');
     }
-    out.push('OBSERVABLE_INCLUDE(0) ' + C.obs.map(v => `rec[${v - C.nm}]`).join(' '));
+    C.obsL.forEach((o, i) => out.push(`OBSERVABLE_INCLUDE(${i}) ` + o.map(v => `rec[${v - C.nm}]`).join(' ')));
     return out.join('\n');
   }
 
@@ -374,6 +375,6 @@
   }
   function surfaceAsSmall(c) { const m = q => q.reduce((a, i) => a | 1 << i, 0); return { n: c.n, st: c.checks.map(k => k.t === 'X' ? { x: m(k.q), z: 0 } : { x: 0, z: m(k.q) }) }; }
 
-  const api = { SMALL, buildCode, parsePauli, pauliStr, xor, anti, makeCode, buildModel, weigh, mwpm, unionFind, correlated, enumerate, exactRate, sampler, smallSampler, wilson, toStim, toCircuit, surfaceAsSmall, blossom: B };
+  const api = { SMALL, buildCode, parsePauli, pauliStr, xor, anti, makeCode, buildModel, memoryCircuit, weigh, mwpm, unionFind, correlated, enumerate, exactRate, sampler, smallSampler, wilson, toStim, toCircuit, surfaceAsSmall, blossom: B };
   root.QEC = api; if (typeof module !== 'undefined') module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

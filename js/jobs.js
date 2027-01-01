@@ -4,7 +4,7 @@
   const cache = new Map();
   const get = m => {
     const key = [m.kind, m.d, m.noise, m.dec].join();
-    if (!cache.has(key)) cache.set(key, m.kind === 'small' ? QEC.smallSampler(QEC.buildCode('', m.strs)) : QEC.sampler(m.kind, m.d, m.noise, m.dec));
+    if (!cache.has(key)) cache.set(key, m.kind === 'net' ? NET.netSampler(m.d, m.noise) : QEC.sampler(m.kind, m.d, m.noise, m.dec));
     return cache.get(key);
   };
   root.JOBS = {
@@ -20,7 +20,7 @@
     };
     const goLocal = () => { if (local) return; local = true; ws.forEach(w => { if (w.cur) queue.unshift(w.cur); w.cur = null; w.w.terminate(); }); pump(); };
     try {
-      for (let i = 0; i < size; i++) { const w = { w: new Worker('js/worker.js?v=7aadc4a0'), cur: null }; w.w.onmessage = e => { const j = w.cur; w.cur = null; if (j) j.done(e.data.out); pump(); }; w.w.onerror = e => { e.preventDefault && e.preventDefault(); goLocal(); }; ws.push(w); }
+      for (let i = 0; i < size; i++) { const w = { w: new Worker('js/worker.js?v=1866fb01'), cur: null }; w.w.onmessage = e => { const j = w.cur; w.cur = null; if (j) j.done(e.data.out); pump(); }; w.w.onerror = e => { e.preventDefault && e.preventDefault(); goLocal(); }; ws.push(w); }
     } catch (er) { local = true; }
     return { add: m => new Promise(done => { m.lang = tr.lang(); queue.push({ m, done }); pump(); }), clear: () => { queue.length = 0; } };
   };

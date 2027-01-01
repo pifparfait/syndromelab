@@ -6,7 +6,7 @@
 <meta name="description" content="Quantum circuit simulator in the browser, inspired by Quirk, with quantum error correction (QEC). Drag gates onto wires and see the state at once: formula at every step, amplitudes, Bloch spheres, noise and measurement. Editable OpenQASM code next to the circuit, histogram, and export to Qiskit, Cirq, Braket, Q#, CUDA-Q, PennyLane and Stim. An interactive map shows the proven best code of up to seven qubits for biased noise. The QEC section has surface, Steane, Shor and custom codes, a decode-it-yourself mode, rounds over time and threshold simulation. English, Spanish, French.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="css/app.css?v=7aadc4a0">
+<link rel="stylesheet" href="css/app.css?v=1866fb01">
 </head>
 <body>
 <header>
@@ -70,10 +70,10 @@ ZXIXZ</textarea><button id="custgo">Use this code</button><p class="err" id="cus
     <p class="lead">Each point simulates many noisy quantum memories, decodes them and counts how many lose their information. Below threshold, more distance means fewer failures.</p>
     <div class="expgrid">
       <form id="ef" class="card">
-        <label class="sel">Code<select id="ecode"><option value="surface">Rotated surface</option><option value="repetition">Repetition</option><option value="small">Small codes and yours (exact)</option></select></label>
+        <label class="sel">Code<select id="ecode"><option value="surface">Rotated surface</option><option value="net">Codes in use today</option><option value="repetition">Repetition</option><option value="small">Small codes and yours (exact)</option></select></label>
         <label class="sel" id="enw">Noise<select id="enoise"><option value="circuit">Full circuit</option><option value="pheno">Data and measurements</option><option value="depol">Data only, depolarizing</option><option value="flip">Data only, bit flip</option></select></label>
         <label class="sel" id="edw">Decoder<select id="edec"><option value="mwpm">MWPM (matching)</option><option value="corr">Correlated MWPM (depolarizing only)</option><option value="uf">Union-Find</option></select></label>
-        <fieldset id="ecodes" hidden><legend>Codes</legend><label class="chk"><input type="checkbox" id="ec-five" value="five" checked>Five qubits</label><label class="chk"><input type="checkbox" id="ec-steane" value="steane" checked>Steane</label><label class="chk"><input type="checkbox" id="ec-shor" value="shor" checked>Shor</label><label class="chk" id="ownw" hidden><input type="checkbox" id="ec-custom" value="custom"><span id="ownn">Your code</span></label></fieldset>
+        <fieldset id="enets" hidden><legend>Codes</legend></fieldset><fieldset id="ecodes" hidden><legend>Codes</legend><label class="chk"><input type="checkbox" id="ec-five" value="five" checked>Five qubits</label><label class="chk"><input type="checkbox" id="ec-steane" value="steane" checked>Steane</label><label class="chk"><input type="checkbox" id="ec-shor" value="shor" checked>Shor</label><label class="chk" id="ownw" hidden><input type="checkbox" id="ec-custom" value="custom"><span id="ownn">Your code</span></label></fieldset>
         <label class="sel" id="ebw" hidden>Noise type<select id="ebias"><option value="0.5">Depolarizing: X, Y and Z equally likely</option><option value="3">Z three times likelier than X and Y combined</option><option value="10">Z ten times likelier</option><option value="100">Z a hundred times likelier</option></select></label>
         <label class="sel" id="esdw" hidden>Decoder<select id="esdec"><option value="both">Compare both</option><option value="ml">Optimal</option><option value="mw">Minimum weight</option></select></label>
         <fieldset id="edist"><legend>Distances</legend></fieldset>
@@ -88,7 +88,7 @@ ZXIXZ</textarea><button id="custgo">Use this code</button><p class="err" id="cus
     <div class="est">
       <div class="card"><h3 id="thrh">Threshold</h3><p id="thr"></p></div>
       <div class="card" id="needw"><h3>Size needed</h3><div class="two"><label class="sel">Physical error (%)<input id="np" value="0.1" inputmode="decimal"></label><label class="sel">Target logical error<input id="nt" value="1e-9"></label></div><p id="need"></p></div>
-      <div class="card" id="stimw"><h3>Continue in Stim</h3><p>The same noisy circuit, ready for Stim and PyMatching.</p><button id="stim">View Stim circuit</button></div>
+      <div class="card" id="stimw"><h3>Continue in Stim</h3><p>The same noisy circuit, ready for Stim.</p><button id="stim">View Stim circuit</button></div>
     </div>
   </section>
 </main>
@@ -127,17 +127,17 @@ ZXIXZ</textarea><button id="custgo">Use this code</button><p class="err" id="cus
 <dialog id="dlg" aria-labelledby="dlgt"><h2 id="dlgt"></h2><label class="sel" id="dlgfw">Format<select id="dlgf"></select></label><div class="row" id="dlgtabs"></div><p class="note" id="dlgw" role="status"></p><textarea id="dlgx" rows="12" spellcheck="false" aria-labelledby="dlgt"></textarea><p class="err" id="dlge" role="alert"></p><div class="row"><button id="dlgload" class="pri">Load pasted circuit</button><button id="dlgcopy">Copy</button><button id="dlgclose">Close</button></div></dialog>
 <div id="ghost" hidden></div>
 
-<script src="js/i18n.js?v=7aadc4a0"></script>
-<script src="js/engine.js?v=7aadc4a0"></script>
-<script src="js/qec.js?v=7aadc4a0"></script>
-<script src="js/export.js?v=7aadc4a0"></script>
-<script src="js/formula.js?v=7aadc4a0"></script>
-<script src="js/jobs.js?v=7aadc4a0"></script>
-<script src="js/app.js?v=7aadc4a0"></script>
-<script src="js/code.js?v=7aadc4a0"></script>
-<script src="js/qec-ui.js?v=7aadc4a0"></script>
-<script src="js/optimal.js?v=7aadc4a0"></script>
-<script src="js/optimal-ui.js?v=7aadc4a0"></script>
-<script src="js/guide.js?v=7aadc4a0"></script>
+<script src="js/i18n.js?v=1866fb01"></script>
+<script src="js/engine.js?v=1866fb01"></script>
+<script src="js/qec.js?v=1866fb01"></script><script src="js/net.js?v=1866fb01"></script>
+<script src="js/export.js?v=1866fb01"></script>
+<script src="js/formula.js?v=1866fb01"></script>
+<script src="js/jobs.js?v=1866fb01"></script>
+<script src="js/app.js?v=1866fb01"></script>
+<script src="js/code.js?v=1866fb01"></script>
+<script src="js/qec-ui.js?v=1866fb01"></script>
+<script src="js/optimal.js?v=1866fb01"></script>
+<script src="js/optimal-ui.js?v=1866fb01"></script>
+<script src="js/guide.js?v=1866fb01"></script>
 </body>
 </html>
