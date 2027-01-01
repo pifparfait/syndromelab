@@ -80,10 +80,10 @@
       const w = o.e.word, q = [...w].map((c, j) => c === 'I' ? -1 : j).filter(j => j >= 0), lo = q[0], hi = q[q.length - 1]; let c = 0;
       for (let j = 0; j < i; j++) if (!commute(ops[j].e.P, o.e.P) || o.d.some(m => ops[j].id === id(m))) c = Math.max(c, ops[j].col + 1);
       const free = k => { for (let j = lo; j <= hi; j++) if (used[k] && used[k][j]) return false; return true; }; while (!free(c)) c++;
-      used[c] = used[c] || {}; for (let j = lo; j <= hi; j++) used[c][j] = 1; o.col = c;
+      used[c] = used[c] || {}; for (let j = lo; j <= hi; j++) used[c][j] = 1; o.col = c; o.lo = lo;
       return { id: o.id || 'r' + i, gate: { labels: [...w.slice(lo, hi + 1)], type: o.type, rotation: near(o.r) }, sourcePosition: { colIdx: c, qubitIndices: Array.from({ length: hi - lo + 1 }, (_, j) => lo + j) }, ...(o.d.length ? { condition: odd(o.d, o.f) } : {}) };
     });
-    return { json: { circuit, numQubits: R.n }, raw, flips: ops.some(o => o.flip) };
+    return { json: { circuit, numQubits: R.n }, raw, flips: ops.some(o => o.flip), reads: ops.filter(o => o.type === 'PPM').sort((a, b) => a.col - b.col || a.lo - b.lo).map(o => o.e.type === 'meas' ? o.e.q : -1) }; // reads: qubit of the circuit that each m of the site reads
   }
   const SYN = 22; // T gates per free rotation at accuracy 1e-10: 0.53·log2(1/2δ) + 4.86 (Kliuchnikov et al., Quantum 7, 1208)
   root.PBC = { convert, finish, playground, SYN, parts, alg: { commute, mul, ph, sign, same } }; if (typeof module !== 'undefined') module.exports = root.PBC;
