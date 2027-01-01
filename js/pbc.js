@@ -11,8 +11,8 @@
   const same = (a, b) => a.x.every((v, i) => v === b.x[i] && a.z[i] === b.z[i]) && a.d.join() === b.d.join();
   const sign = a => { let y = 0; a.x.forEach((v, i) => y += v & a.z[i]); return ((a.k - y) & 3) === 0 ? 1 : -1; }; // X^x Z^z = (−i)^y · Pauli string
   const word = a => a.x.map((v, i) => v ? (a.z[i] ? 'Y' : 'X') : a.z[i] ? 'Z' : 'I').join('');
-  function finish(list) { // layers, words and counts of a list of rotations and measurements
-    const out = []; for (const e of list) { let l = 1; for (const f of out) if (f.type === 'rot' && !commute(f.P, e.P)) l = Math.max(l, f.layer + 1); out.push({ ...e, layer: e.type === 'rot' ? l : 0, sign: sign(e.P), word: word(e.P), deps: e.P.d, isT: e.type === 'rot' && Math.abs(Math.abs(e.a) - PI / 4) < EPS }); }
+  function finish(list) { // layers (a step waits for those it does not commute with and for the results that flip its sign), words and counts of a list of rotations and measurements
+    const out = []; for (const e of list) { let l = 1; for (const f of out) if (!commute(f.P, e.P) || (e.type !== 'meas' && e.P.d.includes(f.m))) l = Math.max(l, f.layer + 1); out.push({ ...e, layer: l, sign: sign(e.P), word: word(e.P), deps: e.P.d, isT: e.type === 'rot' && Math.abs(Math.abs(e.a) - PI / 4) < EPS }); }
     const R = out.filter(e => e.type === 'rot'), nT = R.filter(e => e.isT).length;
     return { list: out, T: nT, angles: R.length - nT, layers: Math.max(0, ...R.map(e => e.layer)), meas: out.length - R.length };
   }
