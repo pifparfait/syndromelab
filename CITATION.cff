@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use SyndromeLab, please cite it as below."
+type: software
+title: "SyndromeLab: quantum circuits and error correction in the browser"
+authors:
+  - family-names: Atchade-Adelomou
+    given-names: Parfait
+date-released: 2026-12-31
+url: "https://pifparfait.github.io/syndromelab/"
+repository-code: "https://github.com/pifparfait/syndromelab"

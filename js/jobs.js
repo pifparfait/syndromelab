@@ -20,7 +20,7 @@
     };
     const goLocal = () => { if (local) return; local = true; ws.forEach(w => { if (w.cur) queue.unshift(w.cur); w.cur = null; w.w.terminate(); }); pump(); };
     try {
-      for (let i = 0; i < size; i++) { const w = { w: new Worker('js/worker.js?v=fb57eba6'), cur: null }; w.w.onmessage = e => { const j = w.cur; w.cur = null; if (j) j.done(e.data.out); pump(); }; w.w.onerror = e => { e.preventDefault && e.preventDefault(); goLocal(); }; ws.push(w); }
+      for (let i = 0; i < size; i++) { const w = { w: new Worker('js/worker.js?v=db0b7c13'), cur: null }; w.w.onmessage = e => { const j = w.cur; w.cur = null; if (j) j.done(e.data.out); pump(); }; w.w.onerror = e => { e.preventDefault && e.preventDefault(); goLocal(); }; ws.push(w); }
     } catch (er) { local = true; }
     return { add: m => new Promise(done => { m.lang = tr.lang(); queue.push({ m, done }); pump(); }), clear: () => { queue.length = 0; } };
   };

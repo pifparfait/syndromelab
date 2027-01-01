@@ -4,9 +4,12 @@
 <meta charset="utf-8">
 <title>SyndromeLab</title>
 <meta name="description" content="Quantum circuit simulator in the browser, inspired by Quirk, with quantum error correction (QEC). Drag gates onto wires and see the state at once: formula at every step, amplitudes, Bloch spheres, noise and measurement. Editable OpenQASM code next to the circuit, histogram, and export to Qiskit, Cirq, Braket, Q#, CUDA-Q, PennyLane and Stim. An interactive map shows the proven best code of up to seven qubits for biased noise. The QEC section has surface, Steane, Shor and custom codes, a decode-it-yourself mode, rounds over time and threshold simulation. English, Spanish, French.">
+<meta property="og:title" content="SyndromeLab: quantum circuits and error correction in your browser">
+<meta property="og:description" content="Build a circuit, add noise and see which code protects it. With a proven map of the best small codes.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://pifparfait.github.io/syndromelab/"><meta property="og:image" content="https://pifparfait.github.io/syndromelab/og.png"><meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="css/app.css?v=fb57eba6">
+<link rel="stylesheet" href="css/app.css?v=db0b7c13">
 </head>
 <body>
 <header>
@@ -124,22 +127,28 @@ ZXIXZ</textarea><button id="custgo">Use this code</button><p class="err" id="cus
 
 <main id="v-guide" hidden></main>
 
-<footer class="site"><span>SyndromeLab, by Parfait Atchade-Adelomou</span><a href="https://github.com/pifparfait/syndromelab/issues/new" target="_blank" rel="noopener">Questions or errors</a><a href="https://github.com/pifparfait/syndromelab" target="_blank" rel="noopener">Source code</a></footer>
+<footer class="site" aria-label="About SyndromeLab"><div class="fwrap">
+  <section class="fabout"><h2>Build a circuit. Add noise. See which code protects it.</h2><p>Free, in your browser, with nothing to install. Your circuits are not sent to any server.</p><p>Simulated error rates are checked against <a href="https://github.com/quantumlib/Stim" target="_blank" rel="noopener">Stim</a>, and the map of optimal codes comes with a proof.</p></section>
+  <div class="fl"><h3>Explore</h3><a href="#circuito">Circuit</a><a href="#qec">Error correction</a><a href="#codes">Optimal codes</a><a href="#guide">Guide</a></div>
+  <section class="fcite" id="cite"><h3>Cite this work</h3><div class="row" role="group" aria-label="What to cite"><button type="button" data-cite="app" aria-pressed="true">The simulator</button><button type="button" data-cite="map" aria-pressed="false">The optimal codes</button></div><p id="ctext"></p><div class="row"><button type="button" id="cbib">Copy BibTeX</button><button type="button" id="ctxt">Copy citation</button></div><textarea id="cbox" rows="8" readonly hidden aria-label="Citation"></textarea></section>
+  <div class="fl"><h3>Take part</h3><a href="https://github.com/pifparfait/syndromelab/issues/new" target="_blank" rel="noopener">Ask a question or report an error</a><a href="https://github.com/pifparfait/syndromelab" target="_blank" rel="noopener">Source code</a></div>
+</div><p class="fby">Created by Parfait Atchade-Adelomou</p></footer>
 
 <dialog id="dlg" aria-labelledby="dlgt"><h2 id="dlgt"></h2><label class="sel" id="dlgfw">Format<select id="dlgf"></select></label><div class="row" id="dlgtabs"></div><p class="note" id="dlgw" role="status"></p><textarea id="dlgx" rows="12" spellcheck="false" aria-labelledby="dlgt"></textarea><p class="err" id="dlge" role="alert"></p><div class="row"><button id="dlgload" class="pri">Load pasted circuit</button><button id="dlgcopy">Copy</button><button id="dlgclose">Close</button></div></dialog>
 <div id="ghost" hidden></div>
 
-<script src="js/i18n.js?v=fb57eba6"></script>
-<script src="js/engine.js?v=fb57eba6"></script>
-<script src="js/qec.js?v=fb57eba6"></script><script src="js/net.js?v=fb57eba6"></script>
-<script src="js/export.js?v=fb57eba6"></script>
-<script src="js/formula.js?v=fb57eba6"></script>
-<script src="js/jobs.js?v=fb57eba6"></script>
-<script src="js/app.js?v=fb57eba6"></script>
-<script src="js/code.js?v=fb57eba6"></script>
-<script src="js/qec-ui.js?v=fb57eba6"></script>
-<script src="js/optimal.js?v=fb57eba6"></script>
-<script src="js/optimal-ui.js?v=fb57eba6"></script>
-<script src="js/guide.js?v=fb57eba6"></script>
+<script src="js/i18n.js?v=db0b7c13"></script>
+<script src="js/engine.js?v=db0b7c13"></script>
+<script src="js/qec.js?v=db0b7c13"></script><script src="js/net.js?v=db0b7c13"></script>
+<script src="js/export.js?v=db0b7c13"></script>
+<script src="js/formula.js?v=db0b7c13"></script>
+<script src="js/jobs.js?v=db0b7c13"></script>
+<script src="js/app.js?v=db0b7c13"></script>
+<script src="js/code.js?v=db0b7c13"></script>
+<script src="js/qec-ui.js?v=db0b7c13"></script>
+<script src="js/optimal.js?v=db0b7c13"></script>
+<script src="js/optimal-ui.js?v=db0b7c13"></script>
+<script src="js/guide.js?v=db0b7c13"></script>
+<script src="js/foot.js?v=db0b7c13"></script>
 </body>
 </html>
