@@ -42,6 +42,7 @@ const EX = {
     'Bell pair with depolarizing noise': ex(2, 'H', 'c1 X', 'DEP(t/2) DEP(t/2)'),
     'Breaking symmetry without randomness': ex(4, 'H', '. . H', 'c1 X', '. . c1 X', '. SWAP . SWAP', 'c1 X', '. . c1 X', 'SX c0', '. . SX c0', '. SX . SX', 'M M M M'),
     'Bell pair from a parity check': ex(2, 'H H', 'PZZ PZZ', 'DB DB'),
+    'Bell pair with a correction table': ex(5, 'H . H . H', 'c1 . . X', '. c1 . X', '. . c1 X', '. X . . c1', '. . . M H', '. . . . M', 'Z Z Z c0 c1', '. . X c1 c0', 'Z Z Y c1 c1', 'c1 . X', 'H H'),
     'Magic state distillation (15 to 1)': (() => { // q0 a q3 comprueban, q4 sale destilado, q5 es un estado sin destilar para comparar
       const o = ['H H H H H H']; let v = 0; for (let i = 1; i <= 16; i++) { const w = i === 16 ? 0 : i ^ i >> 1, b = Math.log2(v ^ w); v = w; o.push(Array.from({ length: 5 }, (_, q) => q === b ? 'c1' : q === 4 ? 'X' : '.').join(' ')); if (w) o.push(`. . . . Tdg${i === 1 ? ' T' : ''}`, `. . . . PF(0.05)${i === 1 ? ' PF(0.05)' : ''}`); }
       return ex(6, ...o, 'PSP PSP PSP PSP', '. . . . DB DB');
@@ -65,6 +66,7 @@ const ABOUT = {
   'Multiplication in GF(8) (3 × 6)': 'Arithmetic used in cryptography. In this field 3 × 6 = 1, so 6 is the inverse of 3. The result is in q6 q7 q8, with the lowest bit in q6.',
   'Reversible addition (3 + 6)': 'Cuccaro adder. A = 3 stays in q2 q4 q6, and q1 q3 q5 q7 end with the sum, 9.',
   'Breaking symmetry without randomness': 'Both sides, q0 q1 and q2 q3, run the same steps, yet they always end up different.',
+  'Bell pair with a correction table': 'Two measurements create the pair, and both results together decide the correction. The last CNOT and H undo it, so q0, q1 and q2 always end in 0.',
   'Bell pair from a parity check': 'No CNOT here: measuring only the ZZ parity leaves the two qubits entangled. Lattice surgery works this way.',
   'Magic state distillation (15 to 1)': 'Every T gate fails 5% of the time. The distilled qubit q4 fails about 0.5%, against 5% for q5.',
 };

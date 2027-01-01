@@ -7,12 +7,17 @@
   const xor = (a, b) => [...a.filter(v => !b.includes(v)), ...b.filter(v => !a.includes(v))].sort((p, q) => p - q);
   const mul = (a, b) => { let k = a.k + b.k; for (let i = 0; i < a.x.length; i++) if (a.z[i] && b.x[i]) k += 2; return { x: a.x.map((v, i) => v ^ b.x[i]), z: a.z.map((v, i) => v ^ b.z[i]), k: k & 3, d: xor(a.d, b.d) }; };
   const ph = (a, k) => ({ ...a, k: (a.k + k) & 3 });
+  // a sign can also depend on products of outcomes ("result 1 and result 2"): each product gets its own index from BIG on
+  const BIG = 1e6, prods = [], pkey = new Map(), parts = d => d >= BIG ? prods[d - BIG] : [d];
+  const prod = (a, b) => { const v = [...new Set([...parts(a), ...parts(b)])].sort((p, q) => p - q), k = v.join(); if (v.length === 1) return v[0]; if (!pkey.has(k)) { pkey.set(k, BIG + prods.length); prods.push(v); } return pkey.get(k); };
+  const times = (A, B) => { let r = { c: A.c & B.c, d: [] }; if (A.c) r.d = xor(r.d, B.d); if (B.c) r.d = xor(r.d, A.d); for (const a of A.d) for (const b of B.d) r.d = xor(r.d, [prod(a, b)]); return r; }; // bits written as c ⊕ outcomes and products
+  const wait = (d, m) => d.some(v => parts(v).includes(m));
   const commute = (a, b) => { let s = 0; for (let i = 0; i < a.x.length; i++) s ^= (a.x[i] & b.z[i]) ^ (a.z[i] & b.x[i]); return !s; };
   const same = (a, b) => a.x.every((v, i) => v === b.x[i] && a.z[i] === b.z[i]) && a.d.join() === b.d.join();
   const sign = a => { let y = 0; a.x.forEach((v, i) => y += v & a.z[i]); return ((a.k - y) & 3) === 0 ? 1 : -1; }; // X^x Z^z = (−i)^y · Pauli string
   const word = a => a.x.map((v, i) => v ? (a.z[i] ? 'Y' : 'X') : a.z[i] ? 'Z' : 'I').join('');
   function finish(list) { // layers (a step waits for those it does not commute with and for the results that flip its sign), words and counts of a list of rotations and measurements
-    const out = []; for (const e of list) { let l = 1; for (const f of out) if (!commute(f.P, e.P) || (e.type !== 'meas' && e.P.d.includes(f.m))) l = Math.max(l, f.layer + 1); out.push({ ...e, layer: l, sign: sign(e.P), word: word(e.P), deps: e.P.d, isT: e.type === 'rot' && Math.abs(Math.abs(e.a) - PI / 4) < EPS }); }
+    const out = []; for (const e of list) { let l = 1; for (const f of out) if (!commute(f.P, e.P) || (e.type !== 'meas' && f.type !== 'rot' && wait(e.P.d, f.m))) l = Math.max(l, f.layer + 1); out.push({ ...e, layer: l, sign: sign(e.P), word: word(e.P), deps: e.P.d, isT: e.type === 'rot' && Math.abs(Math.abs(e.a) - PI / 4) < EPS }); }
     const R = out.filter(e => e.type === 'rot'), nT = R.filter(e => e.isT).length;
     return { list: out, T: nT, angles: R.length - nT, layers: Math.max(0, ...R.map(e => e.layer)), meas: out.length - R.length };
   }
@@ -35,8 +40,18 @@
     };
     const rz = (q, a) => rot(Z[q], a), axis = (g, q, a) => { if (g === 'y') { S(q); S(q); S(q); } if (g !== 'z') H(q); rz(q, a); if (g !== 'z') H(q); if (g === 'y') S(q); };
     let mi = 0; const measure = (q, type) => { const e = { type, P: Z[q], q, m: mi++ }; list.push(e); return e; };
-    for (const o of basic(L)) {
+    // X, Y and Z that depend on two or more measured qubits are not gates of the machine: an ordinary computer decides them and they only change signs
+    const bit = [], jobs = []; let run = [], mm = 0; const cut = () => { if (run.length) jobs.push(...basic({ ...L, ops: run })); run = []; }; // bit[q] = { c, d }: value of a qubit that was measured and has not been rotated since
+    for (const o of L.ops) {
+      const q = o.t[0], all = o.c.every(([c]) => bit[c]), f = all && o.c.length ? o.c.map(([c, v]) => ({ c: bit[c].c ^ (v ? 0 : 1), d: bit[c].d })).reduce(times) : all ? { c: 1, d: [] } : null;
+      if (f && o.c.length > 1 && /^[xyz]$/.test(o.g)) { cut(); jobs.push({ g: 'ff', p: o.g, t: o.t, c: o.c, f }); } else run.push(o);
+      if (o.g === 'measure') bit[q] = { c: 0, d: [mm++] }; else if (o.g === 'reset') { bit[q] = { c: 0, d: [] }; mm++; }
+      else if (/^[xy]$/.test(o.g) && f) { if (bit[q]) bit[q] = { c: bit[q].c ^ f.c, d: xor(bit[q].d, f.d) }; } else if (!/^(z|s|sdg|t|tdg|p|rz|id)$/.test(o.g)) o.t.forEach(t => bit[t] = null);
+    }
+    cut();
+    for (const o of jobs) {
       const q = o.t[0], g = o.g; if (g === 'id') continue;
+      if (g === 'ff') { const on = A => { A[q] = { ...A[q], d: xor(A[q].d, o.f.d) }; if (o.f.c) flip(A, q); }; gates++; cliff++; if (o.p !== 'z') on(Z); if (o.p !== 'x') on(X); seen.delete(q); o.c.forEach(([c]) => seen.delete(c)); continue; }
       if (g === 'measure') { measure(q, 'meas'); seen.add(q); continue; }
       if (g === 'reset') { const e = measure(q, 'reset'); Z[q] = { ...Z[q], d: xor(Z[q].d, [e.m]) }; seen.delete(q); continue; }
       gates++; seen.delete(q); if (o.c.length) seen.delete(o.c[0][0]);
@@ -52,24 +67,24 @@
   }
   // file that PPM Playground imports: rotations exp(−iπP/r), measurements with outcome 0 or 1, and one operation per qubit and column
   function playground(R) {
-    const raw = {}, ops = [], id = m => 'm' + m, used = []; // raw[m]: outcomes of the file whose parity is our outcome m
+    const raw = {}, ops = [], id = m => 'm' + m, used = []; // raw[m]: outcomes of the file (and products of them) whose parity is our outcome m
     for (const e of R.list) {
-      let d = []; for (const m of e.deps) d = xor(d, raw[m]);
+      let d = []; for (const v of e.deps) d = xor(d, parts(v).map(m => ({ c: 0, d: raw[m] })).reduce(times).d); const mv = [...new Set(d.flatMap(parts))].sort((p, q) => p - q);
       if (e.type !== 'rot') { raw[e.m] = xor(d, [e.m]); ops.push({ e, id: id(e.m), type: 'PPM', r: e.sign, d: [], flip: d.length > 0 }); continue; }
-      if (d.length > 8) throw new Error(tr`Too many steps depend on earlier results to write this file.`);
+      if (mv.length > 8) throw new Error(tr`Too many steps depend on earlier results to write this file.`);
       const a = e.a * e.sign; ops.push({ e, type: 'PPR', r: 2 * Math.PI / a, d: [] }); // the sign flip is a second turn of −2a when the parity is odd
-      if (d.length) ops.push({ e, type: 'PPR', r: -Math.PI / a, d });
+      if (d.length) ops.push({ e, type: 'PPR', r: -Math.PI / a, d: mv, f: d });
     }
-    const near = r => Math.abs(r - Math.round(r)) < 1e-9 ? Math.round(r) : r, odd = d => { const t = []; for (let b = 0; b < 1 << d.length; b++) { let s = 0; d.forEach((_, i) => s ^= b >> i & 1); if (s) t.push(d.length < 2 ? { measurementId: id(d[0]), outcome: 1 } : { operator: 'and', conditions: d.map((m, i) => ({ measurementId: id(m), outcome: b >> i & 1 })) }); } return t.length < 2 ? t[0] : { operator: 'or', conditions: t }; };
+    const near = r => Math.abs(r - Math.round(r)) < 1e-9 ? Math.round(r) : r, odd = (d, f) => { const t = []; for (let b = 0; b < 1 << d.length; b++) { const s = f.reduce((x, v) => x ^ parts(v).every(m => b >> d.indexOf(m) & 1), 0); if (s) t.push(d.length < 2 ? { measurementId: id(d[0]), outcome: 1 } : { operator: 'and', conditions: d.map((m, i) => ({ measurementId: id(m), outcome: b >> i & 1 })) }); } return t.length < 2 ? t[0] : { operator: 'or', conditions: t }; };
     const circuit = ops.map((o, i) => {
       const w = o.e.word, q = [...w].map((c, j) => c === 'I' ? -1 : j).filter(j => j >= 0), lo = q[0], hi = q[q.length - 1]; let c = 0;
       for (let j = 0; j < i; j++) if (!commute(ops[j].e.P, o.e.P) || o.d.some(m => ops[j].id === id(m))) c = Math.max(c, ops[j].col + 1);
       const free = k => { for (let j = lo; j <= hi; j++) if (used[k] && used[k][j]) return false; return true; }; while (!free(c)) c++;
       used[c] = used[c] || {}; for (let j = lo; j <= hi; j++) used[c][j] = 1; o.col = c;
-      return { id: o.id || 'r' + i, gate: { labels: [...w.slice(lo, hi + 1)], type: o.type, rotation: near(o.r) }, sourcePosition: { colIdx: c, qubitIndices: Array.from({ length: hi - lo + 1 }, (_, j) => lo + j) }, ...(o.d.length ? { condition: odd(o.d) } : {}) };
+      return { id: o.id || 'r' + i, gate: { labels: [...w.slice(lo, hi + 1)], type: o.type, rotation: near(o.r) }, sourcePosition: { colIdx: c, qubitIndices: Array.from({ length: hi - lo + 1 }, (_, j) => lo + j) }, ...(o.d.length ? { condition: odd(o.d, o.f) } : {}) };
     });
     return { json: { circuit, numQubits: R.n }, raw, flips: ops.some(o => o.flip) };
   }
   const SYN = 22; // T gates per free rotation at accuracy 1e-10: 0.53·log2(1/2δ) + 4.86 (Kliuchnikov et al., Quantum 7, 1208)
-  root.PBC = { convert, finish, playground, SYN, alg: { commute, mul, ph, sign, same } }; if (typeof module !== 'undefined') module.exports = root.PBC;
+  root.PBC = { convert, finish, playground, SYN, parts, alg: { commute, mul, ph, sign, same } }; if (typeof module !== 'undefined') module.exports = root.PBC;
 })(typeof self !== 'undefined' ? self : globalThis);
