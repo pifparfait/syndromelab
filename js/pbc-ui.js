@@ -52,7 +52,7 @@
     try {
       const f = PBC.playground(R), a = document.createElement('a'), u = URL.createObjectURL(new Blob([JSON.stringify(f.json, null, 1)], { type: 'application/json' }));
       a.href = u; a.download = 'ppm-circuit.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
-      out.innerHTML = '<a href="https://pauli-playground.pennylane.ai/" target="_blank" rel="noopener">PPM Playground</a> '; out.append(tr`opens it with its Import button: ppm-circuit.json.` + (f.flips ? ' ' + tr`The results that the list marks with “flips with” are written there without that flip.` : ''));
+      out.innerHTML = '<a href="https://pauli-playground.pennylane.ai/" target="_blank" rel="noopener">PPM Playground</a> '; out.append(tr`opens it with its Import button: ppm-circuit.json.` + ' ' + tr`The results of your circuit are the measurements m1, m2… there. The column P(|1⟩) shows the qubits after those measurements, which is something else.` + (f.flips ? ' ' + tr`The results that the list marks with “flips with” are written there without that flip.` : ''));
     } catch (er) { out.textContent = er.message; }
   };
   $('mclose').onclick = () => $('mdlg').close();
