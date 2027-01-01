@@ -50,6 +50,26 @@
     const implied = !list.some(e => e.type === 'meas'); if (implied) for (let q = 0; q < n; q++) measure(q, 'meas');
     return { n, ...finish(list), cliff, gates, merged, implied, warn: [...L.warn] };
   }
+  // file that PPM Playground imports: rotations exp(−iπP/r), measurements with outcome 0 or 1, and one operation per qubit and column
+  function playground(R) {
+    const raw = {}, ops = [], id = m => 'm' + m, used = []; // raw[m]: outcomes of the file whose parity is our outcome m
+    for (const e of R.list) {
+      let d = []; for (const m of e.deps) d = xor(d, raw[m]);
+      if (e.type !== 'rot') { raw[e.m] = xor(d, [e.m]); ops.push({ e, id: id(e.m), type: 'PPM', r: e.sign, d: [], flip: d.length > 0 }); continue; }
+      if (d.length > 8) throw new Error(tr`Too many steps depend on earlier results to write this file.`);
+      const a = e.a * e.sign; ops.push({ e, type: 'PPR', r: 2 * Math.PI / a, d: [] }); // the sign flip is a second turn of −2a when the parity is odd
+      if (d.length) ops.push({ e, type: 'PPR', r: -Math.PI / a, d });
+    }
+    const near = r => Math.abs(r - Math.round(r)) < 1e-9 ? Math.round(r) : r, odd = d => { const t = []; for (let b = 0; b < 1 << d.length; b++) { let s = 0; d.forEach((_, i) => s ^= b >> i & 1); if (s) t.push(d.length < 2 ? { measurementId: id(d[0]), outcome: 1 } : { operator: 'and', conditions: d.map((m, i) => ({ measurementId: id(m), outcome: b >> i & 1 })) }); } return t.length < 2 ? t[0] : { operator: 'or', conditions: t }; };
+    const circuit = ops.map((o, i) => {
+      const w = o.e.word, q = [...w].map((c, j) => c === 'I' ? -1 : j).filter(j => j >= 0), lo = q[0], hi = q[q.length - 1]; let c = 0;
+      for (let j = 0; j < i; j++) if (!commute(ops[j].e.P, o.e.P) || o.d.some(m => ops[j].id === id(m))) c = Math.max(c, ops[j].col + 1);
+      const free = k => { for (let j = lo; j <= hi; j++) if (used[k] && used[k][j]) return false; return true; }; while (!free(c)) c++;
+      used[c] = used[c] || {}; for (let j = lo; j <= hi; j++) used[c][j] = 1; o.col = c;
+      return { id: o.id || 'r' + i, gate: { labels: [...w.slice(lo, hi + 1)], type: o.type, rotation: near(o.r) }, sourcePosition: { colIdx: c, qubitIndices: Array.from({ length: hi - lo + 1 }, (_, j) => lo + j) }, ...(o.d.length ? { condition: odd(o.d) } : {}) };
+    });
+    return { json: { circuit, numQubits: R.n }, raw, flips: ops.some(o => o.flip) };
+  }
   const SYN = 22; // T gates per free rotation at accuracy 1e-10: 0.53·log2(1/2δ) + 4.86 (Kliuchnikov et al., Quantum 7, 1208)
-  root.PBC = { convert, finish, SYN, alg: { commute, mul, ph, sign, same } }; if (typeof module !== 'undefined') module.exports = root.PBC;
+  root.PBC = { convert, finish, playground, SYN, alg: { commute, mul, ph, sign, same } }; if (typeof module !== 'undefined') module.exports = root.PBC;
 })(typeof self !== 'undefined' ? self : globalThis);

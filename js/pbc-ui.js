@@ -29,8 +29,16 @@
     }, 40);
   }
   const text = () => R.list.map((e, i) => `${i + 1}\t${neg(e) ? '-' : '+'}${e.word}\t${state(e)}${e.deps.length ? '\t' + tr`flips with ${e.deps.map(d => R.list.findIndex(x => x.m === d && x.type !== 'rot') + 1).join(', ')}` : ''}`).join('\n');
-  window.showPBC = (C, T) => { $('mcopy').textContent = tr`Copy the list`; try { O = null; circ = [C, T]; R = PBC.convert(C, T); render(); $('mcopy').hidden = false; } catch (er) { R = null; $('mbox').innerHTML = '<p class="err" role="alert"></p>'; $('mbox').firstChild.textContent = er.message; $('mcopy').hidden = true; } $('mdlg').showModal(); };
+  window.showPBC = (C, T) => { $('mcopy').textContent = tr`Copy the list`; $('mppm').textContent = tr`File for PPM Playground`; $('mmsg').hidden = true; try { O = null; circ = [C, T]; R = PBC.convert(C, T); render(); $('mcopy').hidden = $('mppm').hidden = false; } catch (er) { R = null; $('mbox').innerHTML = '<p class="err" role="alert"></p>'; $('mbox').firstChild.textContent = er.message; $('mcopy').hidden = $('mppm').hidden = true; } $('mdlg').showModal(); };
   $('mbox').addEventListener('click', e => { if (e.target.id === 'mopt') reduce(); });
+  $('mppm').onclick = () => { // the site opens the file with its own Import button
+    const out = $('mmsg'); out.hidden = false;
+    try {
+      const f = PBC.playground(R), a = document.createElement('a'), u = URL.createObjectURL(new Blob([JSON.stringify(f.json, null, 1)], { type: 'application/json' }));
+      a.href = u; a.download = 'ppm-circuit.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+      out.innerHTML = '<a href="https://pauli-playground.pennylane.ai/" target="_blank" rel="noopener">PPM Playground</a> '; out.append(tr`opens it with its Import button: ppm-circuit.json.` + (f.flips ? ' ' + tr`The results that the list marks with “flips with” are written there without that flip.` : ''));
+    } catch (er) { out.textContent = er.message; }
+  };
   $('mclose').onclick = () => $('mdlg').close();
   $('mcopy').onclick = () => navigator.clipboard && navigator.clipboard.writeText(text()).then(() => $('mcopy').textContent = tr`Copied`, () => {});
 })();
