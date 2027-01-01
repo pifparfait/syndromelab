@@ -10,4 +10,6 @@ A quantum circuit simulator that runs in the browser, with a laboratory for quan
 - **Guide:** [how to use each part](https://pifparfait.github.io/syndromelab/#guide), with examples that open with a click.
 
 English, Spanish and French. There is nothing to install or build: serve this folder with any web server, for example `python3 -m http.server`.
+For questions, errors or ideas, [open an issue](https://github.com/pifparfait/syndromelab/issues/new).
+
 The circuit editor is inspired by [Quirk](https://algassert.com/quirk), and the CHSH, quantum eraser and symmetry breaking examples are adapted from it (Apache License 2.0). The QAOA and H₂ examples use the problems of the [PennyLane demos](https://pennylane.ai/qml/demonstrations). The programs were written with the assistance of Claude (Anthropic).

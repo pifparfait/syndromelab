@@ -102,3 +102,5 @@ input[type=checkbox]:checked{background-color:var(--ac);background-image:radial-
 @media(max-width:640px){#v-guide dl{grid-template-columns:minmax(0,1fr)}header nav{overflow-x:auto;scrollbar-width:none}header nav a{white-space:nowrap;flex:1 0 auto;font-size:13px;padding-inline:5px}}
 table.cost{border-collapse:collapse;width:100%;margin-bottom:10px;font-variant-numeric:tabular-nums}.cost td,.cost th{text-align:right;padding:5px 0 5px 12px;border-bottom:1px solid var(--line)}.cost td:first-child,.cost th:first-child{text-align:left;padding-left:0}.cost th{font-size:14px;font-weight:500;color:var(--mute)}#lattice .ck{cursor:pointer}#lattice .ck:focus-visible{outline:none!important}#lattice .ck:focus-visible rect{stroke:var(--ink);stroke-width:.09}
 #lattice g:focus{outline:none}
+
+footer.site{display:flex;flex-wrap:wrap;gap:6px 20px;max-width:1440px;margin:0 auto;padding:20px 24px 28px;font-size:13px;color:var(--mute)}footer.site a{color:inherit;text-decoration:underline;text-underline-offset:3px}footer.site a:hover{color:var(--ink)}
