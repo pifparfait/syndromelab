@@ -1,0 +1,52 @@
+// Circuit → Pauli measurements: Clifford gates are absorbed in the frame, every other rotation consumes one prepared state.
+(function (root) {
+  'use strict';
+  const { lower, basic } = root.EXPORT || require('./export.js'), tr = root.tr || require('./i18n.js').tr, PI = Math.PI, EPS = 1e-9;
+  // Pauli = { x, z: bit arrays, k: power of i in i^k · X^x Z^z, d: outcomes (indices) that flip the sign }
+  const P0 = n => ({ x: Array(n).fill(0), z: Array(n).fill(0), k: 0, d: [] });
+  const xor = (a, b) => [...a.filter(v => !b.includes(v)), ...b.filter(v => !a.includes(v))].sort((p, q) => p - q);
+  const mul = (a, b) => { let k = a.k + b.k; for (let i = 0; i < a.x.length; i++) if (a.z[i] && b.x[i]) k += 2; return { x: a.x.map((v, i) => v ^ b.x[i]), z: a.z.map((v, i) => v ^ b.z[i]), k: k & 3, d: xor(a.d, b.d) }; };
+  const ph = (a, k) => ({ ...a, k: (a.k + k) & 3 });
+  const commute = (a, b) => { let s = 0; for (let i = 0; i < a.x.length; i++) s ^= (a.x[i] & b.z[i]) ^ (a.z[i] & b.x[i]); return !s; };
+  const same = (a, b) => a.x.every((v, i) => v === b.x[i] && a.z[i] === b.z[i]) && a.d.join() === b.d.join();
+  const sign = a => { let y = 0; a.x.forEach((v, i) => y += v & a.z[i]); return ((a.k - y) & 3) === 0 ? 1 : -1; }; // X^x Z^z = (−i)^y · Pauli string
+  const word = a => a.x.map((v, i) => v ? (a.z[i] ? 'Y' : 'X') : a.z[i] ? 'Z' : 'I').join('');
+  function convert(circ, t) {
+    const L = lower(circ, t || 0), n = L.n;
+    if (L.ops.some(o => /^(nx|nz|dep|ad)$/.test(o.g))) throw new Error(tr`Remove the noise first: only ideal circuits can be written as measurements.`);
+    if (L.ops.some(o => o.g === 'post')) throw new Error(tr`Remove the post-selection first: it is not a measurement you can always carry out.`);
+    let Z = [], X = [], cliff = 0, gates = 0, merged = 0; for (let q = 0; q < n; q++) { const a = P0(n), b = P0(n); a.z[q] = 1; b.x[q] = 1; Z.push(a); X.push(b); }
+    const list = [], seen = new Set();
+    const H = q => { [Z[q], X[q]] = [X[q], Z[q]]; }, S = q => { X[q] = ph(mul(X[q], Z[q]), 3); }, flip = (A, q) => { A[q] = ph(A[q], 2); };
+    const turn = (P, k) => { // Clifford rotation by kπ/2 about P, moved to the end of the list
+      const f = Q => commute(Q, P) ? Q : k === 2 ? ph(Q, 2) : ph(mul(Q, P), k === 1 ? 3 : 1); Z = Z.map(f); X = X.map(f);
+    };
+    const red = a => { let k = Math.round(a / (PI / 2)), r = a - k * PI / 2; if (Math.abs(r + PI / 4) < EPS) { r += PI / 2; k--; } return [((k % 4) + 4) % 4, Math.abs(r) < EPS ? 0 : r]; };
+    const rot = (P, a) => { // exp(−i a/2 P) with P of sign ±1
+      if (sign(P) < 0) { P = ph(P, 2); a = -a; }
+      let [k, r] = red(a);
+      if (r) for (let j = list.length - 1; j >= 0; j--) { const e = list[j]; if (e.type === 'rot' && same(e.P, P)) { merged++; const [k2, r2] = red(e.a + r); k = (k + k2) % 4; if (r2) e.a = r2; else list.splice(j, 1); r = 0; break; } if (!commute(e.P, P)) break; }
+      if (k) turn(P, k); if (r) list.push({ type: 'rot', P, a: r });
+    };
+    const rz = (q, a) => rot(Z[q], a), axis = (g, q, a) => { if (g === 'y') { S(q); S(q); S(q); } if (g !== 'z') H(q); rz(q, a); if (g !== 'z') H(q); if (g === 'y') S(q); };
+    let mi = 0; const measure = (q, type) => { const e = { type, P: Z[q], q, m: mi++ }; list.push(e); return e; };
+    for (const o of basic(L)) {
+      const q = o.t[0], g = o.g; if (g === 'id') continue;
+      if (g === 'measure') { measure(q, 'meas'); seen.add(q); continue; }
+      if (g === 'reset') { const e = measure(q, 'reset'); Z[q] = { ...Z[q], d: xor(Z[q].d, [e.m]) }; seen.delete(q); continue; }
+      gates++; seen.delete(q); if (o.c.length) seen.delete(o.c[0][0]);
+      if (o.c.length) { const c = o.c[0][0]; if (g !== 'x') throw new Error(g); cliff++; X[c] = mul(X[c], X[q]); Z[q] = mul(Z[c], Z[q]); continue; }
+      const a = { t: PI / 4, tdg: -PI / 4, p: o.a, rz: o.a, rx: o.a, ry: o.a }[g];
+      if (a != null) { if (!red(a)[1]) cliff++; axis(g === 'rx' ? 'x' : g === 'ry' ? 'y' : 'z', q, a); continue; }
+      cliff++;
+      if (g === 'h') H(q); else if (g === 's') S(q); else if (g === 'sdg') { S(q); S(q); S(q); } else if (g === 'x') flip(Z, q); else if (g === 'z') flip(X, q);
+      else if (g === 'y') { flip(Z, q); flip(X, q); } else if (g === 'sx') { H(q); S(q); H(q); } else throw new Error(g);
+    }
+    const implied = !list.some(e => e.type === 'meas'); if (implied) for (let q = 0; q < n; q++) measure(q, 'meas');
+    const out = []; for (const e of list) { let l = 1; for (const f of out) if (f.type === 'rot' && !commute(f.P, e.P)) l = Math.max(l, f.layer + 1); out.push({ ...e, layer: e.type === 'rot' ? l : 0, sign: sign(e.P), word: word(e.P), deps: e.P.d, isT: e.type === 'rot' && Math.abs(Math.abs(e.a) - PI / 4) < EPS }); }
+    const R = out.filter(e => e.type === 'rot'), nT = R.filter(e => e.isT).length;
+    return { n, list: out, T: nT, angles: R.length - nT, layers: Math.max(0, ...R.map(e => e.layer)), meas: out.length - R.length, cliff, gates, merged, implied, warn: [...L.warn] };
+  }
+  const SYN = 22; // T gates per free rotation at accuracy 1e-10: 0.53·log2(1/2δ) + 4.86 (Kliuchnikov et al., Quantum 7, 1208)
+  root.PBC = { convert, SYN }; if (typeof module !== 'undefined') module.exports = root.PBC;
+})(typeof self !== 'undefined' ? self : globalThis);

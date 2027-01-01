@@ -1,0 +1,25 @@
+// "View as measurements": prepared states, joint Pauli measurements and how many are needed
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id), LIM = 300; let R = null;
+  const ang = a => { const v = a / Math.PI; for (const d of [2, 3, 4, 5, 6, 8, 12, 16, 32, 64, 128]) { const k = Math.round(v * d); if (k && Math.abs(v * d - k) < 1e-9) return (k < 0 ? '−' : '') + (Math.abs(k) > 1 ? Math.abs(k) : '') + 'π/' + d; } return tr.num(a, 4); };
+  const sgn = e => e.sign < 0 ? '−' : '', state = e => e.type === 'meas' ? tr`Result` : e.type === 'reset' ? tr`Reset to 0` : e.isT ? tr`T state` : tr`State of angle ${ang(Math.abs(e.a))}`;
+  const neg = e => (e.type === 'rot' && e.a < 0 ? -1 : 1) * e.sign < 0;
+  function row(e, i, k) {
+    const cells = [...e.word].map((c, q) => `<td>${c === 'I' ? '<i>·</i>' : `<b class="p${c}">${c}</b>`}</td>`).join('');
+    return `<tr><th scope="row">${i + 1}</th>${cells}<td class="ms">${e.type === 'rot' ? `<span class="star">${state(e)}</span>` : state(e)}</td><td class="sg">${neg(e) ? '−' : '+'}${e.deps.length ? ' ' + tr`flips with ${e.deps.map(d => k[d] + 1).join(', ')}` : ''}</td></tr>`;
+  }
+  const tile = (v, t) => `<div><b>${tr.num(v, 0)}</b><span>${t}</span></div>`;
+  function render() {
+    const L = R.list, k = {}; L.forEach((e, i) => { if (e.type !== 'rot') k[e.m] = i; }); const S = PBC.SYN, free = R.angles;
+    $('mbox').innerHTML = `<p>${tr`A machine with error correction does not apply these gates one by one. It prepares special states and measures them together with the data. Clifford gates (H, S, CNOT, X, Z) disappear: they only change what is measured later.`}</p>
+      <div class="mtiles">${tile(R.T, tr`T states`)}${tile(free, tr`states with another angle`)}${tile(R.meas, tr`measurements of the data`)}${tile(R.cliff, tr`Clifford gates that disappear`)}</div>
+      <p class="note">${[R.T + free ? tr`Rounds needed if the states that commute are used at the same time: ${R.layers}.` : tr`This circuit needs no prepared states: with Clifford gates alone, an ordinary computer can simulate it efficiently.`, R.merged ? tr`${R.merged} rotations were joined with an equal one.` : '', free ? tr`If the other angles are built from T states instead, each one takes about ${S}, for an accuracy of 10⁻¹⁰.` : '', free ? tr`Half of the time such an angle comes out reversed and needs another state of twice the angle. The count is for the first attempt.` : '', R.implied ? tr`The circuit has no measurement, so all qubits are read at the end.` : ''].filter(Boolean).join(' ')}</p>
+      <div class="mwrap" tabindex="0" role="region" aria-label="${tr`List of measurements`}"><table><thead><tr><th scope="col">${tr`Step`}</th>${Array.from({ length: R.n }, (_, q) => `<th scope="col">q${q}</th>`).join('')}<th scope="col">${tr`Measured with`}</th><th scope="col">${tr`Sign`}</th></tr></thead><tbody>${L.slice(0, LIM).map((e, i) => row(e, i, k)).join('')}</tbody></table></div>
+      ${L.length > LIM ? `<p class="note">${tr`Showing ${LIM} of ${L.length} steps. Copy the list to see them all.`}</p>` : ''}<p class="note">${tr`Each row measures the product of the coloured operators at once. In the rows with a prepared state, that state takes part too and passes its rotation to the data.`}</p>`;
+  }
+  const text = () => R.list.map((e, i) => `${i + 1}\t${neg(e) ? '-' : '+'}${e.word}\t${state(e)}${e.deps.length ? '\t' + tr`flips with ${e.deps.map(d => R.list.findIndex(x => x.m === d && x.type !== 'rot') + 1).join(', ')}` : ''}`).join('\n');
+  window.showPBC = (C, T) => { $('mcopy').textContent = tr`Copy the list`; try { R = PBC.convert(C, T); render(); $('mcopy').hidden = false; } catch (er) { R = null; $('mbox').innerHTML = '<p class="err" role="alert"></p>'; $('mbox').firstChild.textContent = er.message; $('mcopy').hidden = true; } $('mdlg').showModal(); };
+  $('mclose').onclick = () => $('mdlg').close();
+  $('mcopy').onclick = () => navigator.clipboard && navigator.clipboard.writeText(text()).then(() => $('mcopy').textContent = tr`Copied`, () => {});
+})();

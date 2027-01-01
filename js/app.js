@@ -364,6 +364,7 @@ function dialog(title, tabs, canLoad) {
   $('dlgtabs').replaceChildren(...(tabs.length > 1 && !many ? tabs.map(([t], i) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => pick(i); return b; }) : [])); $('dlgf').replaceChildren(...tabs.map(([t], i) => new Option(t, i))); $('dlgf').onchange = e => pick(+e.target.value); $('dlg').showModal(); pick(0);
 }
 $('io').onclick = () => dialog(tr`Import or export`, [...EXPORT.FORMATS.map(([id, nm]) => [nm, () => EXPORT.exportAs(id, C, T)]), [tr`Quirk link`, () => MQ.toQuirk(C)], ['JSON', () => JSON.stringify(MQ.toJson(C))], [tr`Paste a circuit…`, () => '']], true);
+$('pbc').onclick = () => showPBC(C, T);
 $('dlgload').onclick = () => { try { load(MQ.parse($('dlgx').value)); $('dlg').close(); } catch (er) { $('dlge').textContent = er.message; } };
 $('dlgcopy').onclick = () => { const x = $('dlgx'), sel_ = () => { x.select(); $('dlgcopy').textContent = tr`Selected: use Ctrl+C`; }; try { navigator.clipboard.writeText(x.value).then(() => $('dlgcopy').textContent = tr`Copied`, sel_); } catch (er) { sel_(); } };
 $('dlgclose').onclick = () => $('dlg').close();

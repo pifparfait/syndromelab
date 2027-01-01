@@ -3,6 +3,33 @@
   'use strict';
   const LANGS = [['en', 'English'], ['es', 'Español'], ['fr', 'Français']], D = {
  "es": {
+  "View as measurements": "Ver como medidas",
+  "Circuit as measurements": "El circuito como medidas",
+  "Copy the list": "Copiar la lista",
+  "Result": "Resultado",
+  "Reset to 0": "Reinicio a 0",
+  "T state": "Estado T",
+  "State of angle {0}": "Estado de ángulo {0}",
+  "flips with {0}": "cambia con {0}",
+  "A machine with error correction does not apply these gates one by one. It prepares special states and measures them together with the data. Clifford gates (H, S, CNOT, X, Z) disappear: they only change what is measured later.": "Una máquina con corrección de errores no aplica estas puertas una a una. Prepara estados especiales y los mide junto con los datos. Las puertas de Clifford (H, S, CNOT, X, Z) desaparecen: solo cambian lo que se mide después.",
+  "T states": "estados T",
+  "states with another angle": "estados con otro ángulo",
+  "measurements of the data": "medidas de los datos",
+  "Clifford gates that disappear": "puertas de Clifford que desaparecen",
+  "Rounds needed if the states that commute are used at the same time: {0}.": "Rondas necesarias si los estados que conmutan se usan a la vez: {0}.",
+  "This circuit needs no prepared states: with Clifford gates alone, an ordinary computer can simulate it efficiently.": "Este circuito no necesita estados preparados: solo con puertas de Clifford, un ordenador normal puede simularlo con eficiencia.",
+  "{0} rotations were joined with an equal one.": "Giros unidos a otro igual: {0}.",
+  "If the other angles are built from T states instead, each one takes about {0}, for an accuracy of 10⁻¹⁰.": "Si los otros ángulos se construyen con estados T, cada uno gasta unos {0}, para una precisión de 10⁻¹⁰.",
+  "Half of the time such an angle comes out reversed and needs another state of twice the angle. The count is for the first attempt.": "La mitad de las veces ese ángulo sale al revés y hace falta otro estado del doble de ángulo. La cuenta es la del primer intento.",
+  "The circuit has no measurement, so all qubits are read at the end.": "El circuito no tiene medidas, así que al final se leen todos los qubits.",
+  "List of measurements": "Lista de medidas",
+  "Step": "Paso",
+  "Measured with": "Se mide con",
+  "Sign": "Signo",
+  "Showing {0} of {1} steps. Copy the list to see them all.": "Se ven {0} de {1} pasos. Copia la lista para verlos todos.",
+  "Each row measures the product of the coloured operators at once. In the rows with a prepared state, that state takes part too and passes its rotation to the data.": "Cada fila mide a la vez el producto de los operadores en color. En las filas con un estado preparado, ese estado también participa y pasa su giro a los datos.",
+  "Remove the noise first: only ideal circuits can be written as measurements.": "Quita antes el ruido: solo los circuitos ideales se pueden escribir como medidas.",
+  "Remove the post-selection first: it is not a measurement you can always carry out.": "Quita antes la postselección: no es una medida que se pueda hacer siempre.",
   "In use today": "En uso hoy",
   "To learn": "Para aprender",
   "Colour": "Color",
@@ -582,6 +609,33 @@
   "Stim circuit: circuit noise, p = {0}": "Circuito Stim: ruido de circuito, p = {0}"
  },
  "fr": {
+  "View as measurements": "Voir comme mesures",
+  "Circuit as measurements": "Le circuit sous forme de mesures",
+  "Copy the list": "Copier la liste",
+  "Result": "Résultat",
+  "Reset to 0": "Remise à 0",
+  "T state": "État T",
+  "State of angle {0}": "État d’angle {0}",
+  "flips with {0}": "change avec {0}",
+  "A machine with error correction does not apply these gates one by one. It prepares special states and measures them together with the data. Clifford gates (H, S, CNOT, X, Z) disappear: they only change what is measured later.": "Une machine avec correction d’erreurs n’applique pas ces portes une à une. Elle prépare des états spéciaux et les mesure avec les données. Les portes de Clifford (H, S, CNOT, X, Z) disparaissent : elles changent seulement ce que l’on mesure ensuite.",
+  "T states": "états T",
+  "states with another angle": "états avec un autre angle",
+  "measurements of the data": "mesures des données",
+  "Clifford gates that disappear": "portes de Clifford qui disparaissent",
+  "Rounds needed if the states that commute are used at the same time: {0}.": "Tours nécessaires si les états qui commutent sont utilisés en même temps : {0}.",
+  "This circuit needs no prepared states: with Clifford gates alone, an ordinary computer can simulate it efficiently.": "Ce circuit n’a besoin d’aucun état préparé : avec les seules portes de Clifford, un ordinateur ordinaire peut le simuler efficacement.",
+  "{0} rotations were joined with an equal one.": "Rotations réunies à une autre identique : {0}.",
+  "If the other angles are built from T states instead, each one takes about {0}, for an accuracy of 10⁻¹⁰.": "Si l’on construit les autres angles avec des états T, chacun en demande environ {0}, pour une précision de 10⁻¹⁰.",
+  "Half of the time such an angle comes out reversed and needs another state of twice the angle. The count is for the first attempt.": "Une fois sur deux, cet angle sort inversé et il faut un autre état d’angle double. Le compte est celui du premier essai.",
+  "The circuit has no measurement, so all qubits are read at the end.": "Le circuit n’a pas de mesure : tous les qubits sont donc lus à la fin.",
+  "List of measurements": "Liste des mesures",
+  "Step": "Étape",
+  "Measured with": "Mesuré avec",
+  "Sign": "Signe",
+  "Showing {0} of {1} steps. Copy the list to see them all.": "{0} étapes affichées sur {1}. Copiez la liste pour les voir toutes.",
+  "Each row measures the product of the coloured operators at once. In the rows with a prepared state, that state takes part too and passes its rotation to the data.": "Chaque ligne mesure d’un coup le produit des opérateurs en couleur. Dans les lignes avec un état préparé, cet état participe aussi et transmet sa rotation aux données.",
+  "Remove the noise first: only ideal circuits can be written as measurements.": "Retirez d’abord le bruit : seuls les circuits idéaux peuvent s’écrire comme des mesures.",
+  "Remove the post-selection first: it is not a measurement you can always carry out.": "Retirez d’abord la postsélection : ce n’est pas une mesure que l’on peut toujours réaliser.",
   "In use today": "Utilisés aujourd’hui",
   "To learn": "Pour apprendre",
   "Colour": "Couleur",
@@ -1165,7 +1219,7 @@
   function tr(s, ...v) { return typeof s === 'string' ? get(s) : get(s.reduce((a, x, i) => a + '{' + (i - 1) + '}' + x)).replace(/\{(\d+)\}/g, (_, i) => v[i]); }
   tr.miss = new Set(); tr.LANGS = LANGS; tr.D = D; tr.lang = () => lang; tr.set = l => { lang = l === 'en' || Object.hasOwn(D, l) ? l : 'en'; };
   tr.num = (x, d) => x.toLocaleString(lang, { maximumFractionDigits: d }); tr.dec = s => lang === 'en' ? s : s.replace('.', ','); tr.pct = (x, d) => tr.num(x * 100, d) + (lang === 'en' ? '%' : '\u00a0%');
-  const seen = new WeakMap(), own = '#otab,#olist,#ores,#ogain,#ochk,#odist,#opv,#oev,#osvg,#palette,#examples,#lang,#insp,#top,#stats,#simline,#circ,#ends,#lattice,#chart,#verdict,#lcode,#fnow,#flog,#eshots,#dlgx,#cust,script';
+  const seen = new WeakMap(), own = '#mbox,#otab,#olist,#ores,#ogain,#ochk,#odist,#opv,#oev,#osvg,#palette,#examples,#lang,#insp,#top,#stats,#simline,#circ,#ends,#lattice,#chart,#verdict,#lcode,#fnow,#flog,#eshots,#dlgx,#cust,script';
   tr.page = () => { // textos fijos del HTML
     document.documentElement.lang = lang; const w = document.createTreeWalker(document.body, 5);
     const one = (n, key, val, put) => { let m = seen.get(n); if (!m) seen.set(n, m = {}); if (m[key] === undefined || (val !== m[key + '>'])) m[key] = val; const k = m[key].trim(); if (Object.hasOwn(D.es, k)) { const t = m[key].replace(k, get(k)); m[key + '>'] = t; put(t); } };

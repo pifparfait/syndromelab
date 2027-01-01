@@ -257,5 +257,5 @@
     ['qiskit', 'Qiskit (IBM)', 'Python'], ['cirq', 'Cirq (Google)', 'Python'], ['braket', 'Amazon Braket', 'Python'], ['qsharp', 'Q# (Microsoft Azure)', 'Q#'], ['cudaq', 'CUDA-Q (NVIDIA)', 'Python'], ['pennylane', 'PennyLane (Xanadu)', 'Python'], ['stim', 'Stim', 'Clifford circuits only'],
   ];
   const exportAs = (id, circ, t) => { const L = lower(circ, t || 0), text = F[id](L); return { text, warn: [...L.warn] }; };
-  root.EXPORT = { FORMATS, exportAs, lower, inside }; if (typeof module !== 'undefined') module.exports = root.EXPORT;
+  root.EXPORT = { FORMATS, exportAs, lower, basic, inside }; if (typeof module !== 'undefined') module.exports = root.EXPORT;
 })(typeof self !== 'undefined' ? self : globalThis);
