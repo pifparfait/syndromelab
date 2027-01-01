@@ -11,6 +11,11 @@
   const same = (a, b) => a.x.every((v, i) => v === b.x[i] && a.z[i] === b.z[i]) && a.d.join() === b.d.join();
   const sign = a => { let y = 0; a.x.forEach((v, i) => y += v & a.z[i]); return ((a.k - y) & 3) === 0 ? 1 : -1; }; // X^x Z^z = (−i)^y · Pauli string
   const word = a => a.x.map((v, i) => v ? (a.z[i] ? 'Y' : 'X') : a.z[i] ? 'Z' : 'I').join('');
+  function finish(list) { // layers, words and counts of a list of rotations and measurements
+    const out = []; for (const e of list) { let l = 1; for (const f of out) if (f.type === 'rot' && !commute(f.P, e.P)) l = Math.max(l, f.layer + 1); out.push({ ...e, layer: e.type === 'rot' ? l : 0, sign: sign(e.P), word: word(e.P), deps: e.P.d, isT: e.type === 'rot' && Math.abs(Math.abs(e.a) - PI / 4) < EPS }); }
+    const R = out.filter(e => e.type === 'rot'), nT = R.filter(e => e.isT).length;
+    return { list: out, T: nT, angles: R.length - nT, layers: Math.max(0, ...R.map(e => e.layer)), meas: out.length - R.length };
+  }
   function convert(circ, t) {
     const L = lower(circ, t || 0), n = L.n;
     if (L.ops.some(o => /^(nx|nz|dep|ad)$/.test(o.g))) throw new Error(tr`Remove the noise first: only ideal circuits can be written as measurements.`);
@@ -43,10 +48,8 @@
       else if (g === 'y') { flip(Z, q); flip(X, q); } else if (g === 'sx') { H(q); S(q); H(q); } else throw new Error(g);
     }
     const implied = !list.some(e => e.type === 'meas'); if (implied) for (let q = 0; q < n; q++) measure(q, 'meas');
-    const out = []; for (const e of list) { let l = 1; for (const f of out) if (f.type === 'rot' && !commute(f.P, e.P)) l = Math.max(l, f.layer + 1); out.push({ ...e, layer: e.type === 'rot' ? l : 0, sign: sign(e.P), word: word(e.P), deps: e.P.d, isT: e.type === 'rot' && Math.abs(Math.abs(e.a) - PI / 4) < EPS }); }
-    const R = out.filter(e => e.type === 'rot'), nT = R.filter(e => e.isT).length;
-    return { n, list: out, T: nT, angles: R.length - nT, layers: Math.max(0, ...R.map(e => e.layer)), meas: out.length - R.length, cliff, gates, merged, implied, warn: [...L.warn] };
+    return { n, ...finish(list), cliff, gates, merged, implied, warn: [...L.warn] };
   }
   const SYN = 22; // T gates per free rotation at accuracy 1e-10: 0.53·log2(1/2δ) + 4.86 (Kliuchnikov et al., Quantum 7, 1208)
-  root.PBC = { convert, SYN }; if (typeof module !== 'undefined') module.exports = root.PBC;
+  root.PBC = { convert, finish, SYN, alg: { commute, mul, ph, sign, same } }; if (typeof module !== 'undefined') module.exports = root.PBC;
 })(typeof self !== 'undefined' ? self : globalThis);

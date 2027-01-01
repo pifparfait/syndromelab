@@ -31,6 +31,11 @@ const EX = {
       const n = 8, col = o => Array.from({ length: n }, (_, q) => o[q] || '.').join(' '), cx = (c, t) => col({ [c]: 'c1', [t]: 'X' }), T = (a, b, t) => col({ [a]: 'c1', [b]: 'c1', [t]: 'X' }), U = [[0, 1, 2], [2, 3, 4], [4, 5, 6]];
       return ex(n, col({ 2: 'X', 4: 'X', 3: 'X', 5: 'X' }), ...U.flatMap(([c, b, a]) => [cx(a, b), cx(a, c), T(c, b, a)]), cx(6, 7), ...U.reverse().flatMap(([c, b, a]) => [T(c, b, a), cx(a, c), cx(c, b)]));
     })(),
+    'Multiplication in GF(8) (3 × 6)': (() => { // A en q0-q2, B en q3-q5, resultado en q6-q8, módulo x³ + x + 1
+      const n = 9, col = o => Array.from({ length: n }, (_, q) => o[q] || '.').join(' '), red = [1, 2, 4, 3, 6], r = [col({ 0: 'X', 1: 'X', 4: 'X', 5: 'X' })];
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let b = 0; b < 3; b++) if (red[i + j] >> b & 1) r.push(col({ [i]: 'c1', [3 + j]: 'c1', [6 + b]: 'X' }));
+      return ex(n, ...r);
+    })(),
     'Shor: period of 7ˣ mod 15': ex(7, 'H H H X', 'c1 . . MULM(7;15):4', '. c1 . MULM(4;15):4', 'IQFT:3', 'M M M'),
   },
   'Noise and correction': {
@@ -57,6 +62,7 @@ const ABOUT = {
   'MaxCut on a square (QAOA)': 'Two rounds are enough here: only the two perfect cuts, 0101 and 1010, remain.',
   'H₂ molecule ground state (VQE)': 'The optimal angle gives −1.1362 hartree, the exact energy in this basis. It needs only 3 CNOTs.',
   'Magnetic chain in time (Ising)': 'Four Trotter steps. Move t to see the spins turn and get entangled.',
+  'Multiplication in GF(8) (3 × 6)': 'Arithmetic used in cryptography. In this field 3 × 6 = 1, so 6 is the inverse of 3. The result is in q6 q7 q8, with the lowest bit in q6.',
   'Reversible addition (3 + 6)': 'Cuccaro adder. A = 3 stays in q2 q4 q6, and q1 q3 q5 q7 end with the sum, 9.',
   'Breaking symmetry without randomness': 'Both sides, q0 q1 and q2 q3, run the same steps, yet they always end up different.',
   'Bell pair from a parity check': 'No CNOT here: measuring only the ZZ parity leaves the two qubits entangled. Lattice surgery works this way.',
